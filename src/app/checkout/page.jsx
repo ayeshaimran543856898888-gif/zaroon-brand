@@ -1,0 +1,781 @@
+"use client";
+
+import { useState, useEffect } from "react";
+import Link from "next/link";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+
+const STEPS = ["Information", "Shipping", "Payment"];
+
+const SHIPPING_OPTIONS = [
+  {
+    id: "standard",
+    label: "Standard Delivery",
+    sub: "5–7 business days",
+    price: 0,
+    display: "Free",
+  },
+  {
+    id: "express",
+    label: "Express Delivery",
+    sub: "2–3 business days",
+    price: 500,
+    display: "Rs. 500",
+  },
+  {
+    id: "overnight",
+    label: "Overnight Delivery",
+    sub: "Next business day",
+    price: 1000,
+    display: "Rs. 1,000",
+  },
+];
+
+const formatPrice = (price) =>
+  `Rs. ${Number(price || 0).toLocaleString("en-PK")}`;
+
+function Field({ label, id, children }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label
+        htmlFor={id}
+        className="text-xs tracking-widest uppercase text-zinc-500"
+      >
+        {label}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function ProgressBar({ step }) {
+  return (
+    <div className="flex items-center justify-center gap-0 mb-10">
+      {STEPS.map((label, i) => {
+        const idx = i + 1;
+        const isActive = step === idx;
+        const isDone = step > idx;
+
+        return (
+          <div key={label} className="flex items-center">
+            <div className="flex flex-col items-center gap-1.5">
+              <div
+                className={`w-8 h-8 rounded-full flex items-center justify-center text-sm font-medium border-2 transition-colors ${
+                  isDone
+                    ? "bg-[#2b2320] border-[#2b2320] text-white"
+                    : isActive
+                    ? "bg-amber-500 border-amber-500 text-white"
+                    : "bg-white border-zinc-200 text-zinc-400"
+                }`}
+              >
+                {isDone ? (
+                  <svg
+                    className="w-4 h-4"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth={2.5}
+                  >
+                    <path
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                ) : (
+                  idx
+                )}
+              </div>
+
+              <span
+                className={`text-xs tracking-wider uppercase hidden sm:block ${
+                  isActive
+                    ? "text-amber-600 font-medium"
+                    : isDone
+                    ? "text-[#2b2320]"
+                    : "text-zinc-400"
+                }`}
+              >
+                {label}
+              </span>
+            </div>
+
+            {i < STEPS.length - 1 && (
+              <div
+                className={`h-0.5 w-16 sm:w-24 mx-1 transition-colors ${
+                  step > idx ? "bg-[#2b2320]" : "bg-zinc-200"
+                }`}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function OrderSummary({ shippingOption, items }) {
+  const subtotal = items.reduce(
+    (sum, item) =>
+      sum + Number(item.price || 0) * Number(item.qty || 1),
+    0
+  );
+
+  const shipping = shippingOption?.price || 0;
+  const total = subtotal + shipping;
+
+  return (
+    <div className="bg-zinc-50 rounded-xl p-6">
+      <h3 className="font-brand-luxury text-sm tracking-widest uppercase text-[#2b2320] mb-5">
+        Order Summary
+      </h3>
+
+      <div className="space-y-4 mb-5">
+        {items.map((item, index) => (
+          <div
+            key={item.slug || item.id || index}
+            className="flex gap-3 items-center"
+          >
+            <div
+              className="relative w-14 flex-shrink-0 overflow-hidden rounded bg-zinc-100"
+              style={{ aspectRatio: "3/4" }}
+            >
+              <img
+                src={item.image || item.primaryImage}
+                alt={item.name || "ZAROON Product"}
+                className="w-full h-full object-cover"
+              />
+            </div>
+
+            <div className="flex-1 min-w-0">
+              <p className="text-xs text-[#2b2320] font-medium leading-snug line-clamp-2">
+                {item.name}
+              </p>
+
+              {item.size && (
+                <p className="text-xs text-zinc-400 mt-0.5">
+                  Size: {item.size}
+                </p>
+              )}
+
+              <p className="text-xs text-zinc-400 mt-0.5">
+                Qty: {item.qty || 1}
+              </p>
+            </div>
+
+            <p className="text-xs font-medium text-[#2b2320] flex-shrink-0">
+              {formatPrice(
+                Number(item.price || 0) * Number(item.qty || 1)
+              )}
+            </p>
+          </div>
+        ))}
+      </div>
+
+      <div className="border-t border-zinc-200 pt-4 space-y-2 text-sm">
+        <div className="flex justify-between text-zinc-500">
+          <span>Subtotal</span>
+          <span>{formatPrice(subtotal)}</span>
+        </div>
+
+        <div className="flex justify-between text-zinc-500">
+          <span>Shipping</span>
+          <span>
+            {shipping === 0 ? (
+              <span className="text-emerald-600">Free</span>
+            ) : (
+              formatPrice(shipping)
+            )}
+          </span>
+        </div>
+
+        <div className="flex justify-between font-medium text-[#2b2320] pt-2 border-t border-zinc-200">
+          <span>Total</span>
+          <span className="font-serif-luxury text-base">
+            {formatPrice(total)}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function OrderConfirmation() {
+  const [orderNum] = useState(
+    () => "ZRN-" + Math.floor(100000 + Math.random() * 900000)
+  );
+
+  return (
+    <div className="min-h-screen bg-white flex flex-col">
+      <Navbar isScrolledFromParent={true} />
+
+      <main className="flex-1 flex items-center justify-center px-4 pt-28 pb-20">
+        <div className="text-center max-w-md mx-auto">
+          <div className="w-20 h-20 rounded-full bg-emerald-50 flex items-center justify-center mx-auto mb-6">
+            <svg
+              className="w-10 h-10 text-emerald-500"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={2}
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M5 13l4 4L19 7"
+              />
+            </svg>
+          </div>
+
+          <h1 className="font-brand-luxury text-2xl sm:text-3xl text-[#2b2320] tracking-widest uppercase mb-3">
+            Order Confirmed
+          </h1>
+
+          <p className="text-zinc-500 text-sm mb-6">
+            Thank you for your purchase! Your order has been received and is
+            being processed.
+          </p>
+
+          <div className="bg-zinc-50 rounded-xl p-6 text-left space-y-3 mb-8">
+            <div className="flex justify-between text-sm">
+              <span className="text-zinc-500">Order Number</span>
+              <span className="font-medium text-[#2b2320]">
+                {orderNum}
+              </span>
+            </div>
+
+            <div className="flex justify-between text-sm">
+              <span className="text-zinc-500">Estimated Delivery</span>
+              <span className="font-medium text-[#2b2320]">
+                5–7 Business Days
+              </span>
+            </div>
+
+            <div className="flex justify-between text-sm">
+              <span className="text-zinc-500">Confirmation sent to</span>
+              <span className="font-medium text-[#2b2320]">
+                your email
+              </span>
+            </div>
+          </div>
+
+          <Link
+            href="/"
+            className="inline-block bg-[#2b2320] text-white text-xs tracking-widest uppercase px-10 py-4 rounded hover:bg-black transition-colors"
+          >
+            Continue Shopping
+          </Link>
+        </div>
+      </main>
+
+      <Footer />
+    </div>
+  );
+}
+
+export default function CheckoutPage() {
+  const [step, setStep] = useState(1);
+  const [orderPlaced, setOrderPlaced] = useState(false);
+  const [cartItems, setCartItems] = useState([]);
+  const [cartLoaded, setCartLoaded] = useState(false);
+
+  const [info, setInfo] = useState({
+    email: "",
+    phone: "",
+    firstName: "",
+    lastName: "",
+    address: "",
+    city: "",
+    country: "Pakistan",
+    postalCode: "",
+  });
+
+  const [selectedShipping, setSelectedShipping] = useState(
+    SHIPPING_OPTIONS[0]
+  );
+
+  const [summaryOpen, setSummaryOpen] = useState(false);
+
+  const [payment, setPayment] = useState({
+    cardNumber: "",
+    expiry: "",
+    cvv: "",
+    nameOnCard: "",
+    sameAsShipping: true,
+  });
+
+  useEffect(() => {
+    try {
+      const savedCart = JSON.parse(
+        localStorage.getItem("zaroon-cart") || "[]"
+      );
+
+      setCartItems(Array.isArray(savedCart) ? savedCart : []);
+    } catch (error) {
+      console.error("Cart loading error:", error);
+      setCartItems([]);
+    }
+
+    setCartLoaded(true);
+  }, []);
+
+  const formatCard = (val) => {
+    const digits = val.replace(/\D/g, "").slice(0, 16);
+    return digits.replace(/(.{4})/g, "$1 ").trim();
+  };
+
+  const formatExpiry = (val) => {
+    const digits = val.replace(/\D/g, "").slice(0, 4);
+
+    if (digits.length >= 3) {
+      return digits.slice(0, 2) + "/" + digits.slice(2);
+    }
+
+    return digits;
+  };
+
+  const inputCls =
+    "border border-zinc-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-[#2b2320] w-full transition-colors bg-white";
+
+  const handlePlaceOrder = () => {
+    if (cartItems.length === 0) {
+      alert("Your cart is empty!");
+      return;
+    }
+
+    localStorage.removeItem("zaroon-cart");
+    setOrderPlaced(true);
+  };
+
+  if (!cartLoaded) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p className="text-sm text-zinc-500">Loading checkout...</p>
+      </div>
+    );
+  }
+
+  if (orderPlaced) return <OrderConfirmation />;
+
+  return (
+    <div className="min-h-screen bg-white flex flex-col">
+      <Navbar isScrolledFromParent={true} />
+
+      <main className="flex-1 pt-28 pb-20">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <nav className="mb-6 flex items-center gap-2 text-xs tracking-widest uppercase text-zinc-400">
+            <Link href="/" className="hover:text-[#2b2320] transition-colors">
+              Home
+            </Link>
+            <span>/</span>
+            <Link
+              href="/cart"
+              className="hover:text-[#2b2320] transition-colors"
+            >
+              Cart
+            </Link>
+            <span>/</span>
+            <span className="text-[#2b2320]">Checkout</span>
+          </nav>
+
+          <h1 className="font-brand-luxury text-3xl sm:text-4xl text-[#2b2320] tracking-widest uppercase mb-8 text-center">
+            Checkout
+          </h1>
+
+          <ProgressBar step={step} />
+
+          {cartItems.length === 0 ? (
+            <div className="text-center py-12">
+              <h2 className="text-lg text-[#2b2320] mb-3">
+                Your cart is empty
+              </h2>
+
+              <p className="text-sm text-zinc-500 mb-6">
+                Add some products before proceeding to checkout.
+              </p>
+
+              <Link
+                href="/"
+                className="inline-block bg-[#2b2320] text-white text-xs tracking-widest uppercase px-8 py-4 rounded hover:bg-black transition-colors"
+              >
+                Continue Shopping
+              </Link>
+            </div>
+          ) : (
+            <>
+              <div className="lg:hidden mb-6">
+                <button
+                  onClick={() => setSummaryOpen((o) => !o)}
+                  className="w-full flex items-center justify-between text-xs tracking-widest uppercase text-[#2b2320] border border-zinc-200 rounded-lg px-4 py-3"
+                >
+                  <span>Order Summary</span>
+                  <span>{summaryOpen ? "▲" : "▼"}</span>
+                </button>
+
+                {summaryOpen && (
+                  <div className="mt-2">
+                    <OrderSummary
+                      shippingOption={selectedShipping}
+                      items={cartItems}
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="lg:grid lg:grid-cols-5 lg:gap-12">
+                <div className="lg:col-span-3">
+                  {step === 1 && (
+                    <div className="space-y-8">
+                      <div>
+                        <h2 className="font-brand-luxury text-sm tracking-widest uppercase text-[#2b2320] mb-4">
+                          Contact
+                        </h2>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <Field label="Email" id="email">
+                            <input
+                              id="email"
+                              type="email"
+                              placeholder="you@example.com"
+                              value={info.email}
+                              onChange={(e) =>
+                                setInfo({ ...info, email: e.target.value })
+                              }
+                              className={inputCls}
+                            />
+                          </Field>
+
+                          <Field label="Phone" id="phone">
+                            <input
+                              id="phone"
+                              type="tel"
+                              placeholder="+92 300 0000000"
+                              value={info.phone}
+                              onChange={(e) =>
+                                setInfo({ ...info, phone: e.target.value })
+                              }
+                              className={inputCls}
+                            />
+                          </Field>
+                        </div>
+                      </div>
+
+                      <div>
+                        <h2 className="font-brand-luxury text-sm tracking-widest uppercase text-[#2b2320] mb-4">
+                          Shipping Address
+                        </h2>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <Field label="First Name" id="firstName">
+                            <input
+                              id="firstName"
+                              type="text"
+                              placeholder="Zaroon"
+                              value={info.firstName}
+                              onChange={(e) =>
+                                setInfo({ ...info, firstName: e.target.value })
+                              }
+                              className={inputCls}
+                            />
+                          </Field>
+
+                          <Field label="Last Name" id="lastName">
+                            <input
+                              id="lastName"
+                              type="text"
+                              placeholder="Khan"
+                              value={info.lastName}
+                              onChange={(e) =>
+                                setInfo({ ...info, lastName: e.target.value })
+                              }
+                              className={inputCls}
+                            />
+                          </Field>
+
+                          <div className="sm:col-span-2">
+                            <Field label="Address" id="address">
+                              <input
+                                id="address"
+                                type="text"
+                                placeholder="Your complete address"
+                                value={info.address}
+                                onChange={(e) =>
+                                  setInfo({ ...info, address: e.target.value })
+                                }
+                                className={inputCls}
+                              />
+                            </Field>
+                          </div>
+
+                          <Field label="City" id="city">
+                            <input
+                              id="city"
+                              type="text"
+                              placeholder="Lahore"
+                              value={info.city}
+                              onChange={(e) =>
+                                setInfo({ ...info, city: e.target.value })
+                              }
+                              className={inputCls}
+                            />
+                          </Field>
+
+                          <Field label="Country" id="country">
+                            <select
+                              id="country"
+                              value={info.country}
+                              onChange={(e) =>
+                                setInfo({ ...info, country: e.target.value })
+                              }
+                              className={inputCls}
+                            >
+                              <option>Pakistan</option>
+                              <option>UAE</option>
+                              <option>UK</option>
+                              <option>USA</option>
+                            </select>
+                          </Field>
+
+                          <Field label="Postal Code" id="postalCode">
+                            <input
+                              id="postalCode"
+                              type="text"
+                              placeholder="54000"
+                              value={info.postalCode}
+                              onChange={(e) =>
+                                setInfo({ ...info, postalCode: e.target.value })
+                              }
+                              className={inputCls}
+                            />
+                          </Field>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => setStep(2)}
+                        className="w-full bg-[#2b2320] text-white text-xs tracking-widest uppercase py-4 rounded-lg hover:bg-black transition-colors"
+                      >
+                        Continue to Shipping
+                      </button>
+                    </div>
+                  )}
+
+                  {step === 2 && (
+                    <div className="space-y-6">
+                      <h2 className="font-brand-luxury text-sm tracking-widest uppercase text-[#2b2320] mb-2">
+                        Shipping Method
+                      </h2>
+
+                      <div className="space-y-3">
+                        {SHIPPING_OPTIONS.map((opt) => (
+                          <label
+                            key={opt.id}
+                            className={`flex items-center justify-between border rounded-lg px-4 py-4 cursor-pointer transition-colors ${
+                              selectedShipping.id === opt.id
+                                ? "border-[#2b2320] bg-[#2b2320]/5"
+                                : "border-zinc-200 hover:border-zinc-300"
+                            }`}
+                          >
+                            <div className="flex items-center gap-3">
+                              <input
+                                type="radio"
+                                name="shipping"
+                                value={opt.id}
+                                checked={selectedShipping.id === opt.id}
+                                onChange={() => setSelectedShipping(opt)}
+                                className="accent-[#2b2320]"
+                              />
+
+                              <div>
+                                <p className="text-sm font-medium text-[#2b2320]">
+                                  {opt.label}
+                                </p>
+                                <p className="text-xs text-zinc-400">
+                                  {opt.sub}
+                                </p>
+                              </div>
+                            </div>
+
+                            <span
+                              className={`text-sm font-medium ${
+                                opt.price === 0
+                                  ? "text-emerald-600"
+                                  : "text-[#2b2320]"
+                              }`}
+                            >
+                              {opt.display}
+                            </span>
+                          </label>
+                        ))}
+                      </div>
+
+                      <div className="flex flex-col gap-3 pt-2">
+                        <button
+                          onClick={() => setStep(3)}
+                          className="w-full bg-[#2b2320] text-white text-xs tracking-widest uppercase py-4 rounded-lg hover:bg-black transition-colors"
+                        >
+                          Continue to Payment
+                        </button>
+
+                        <button
+                          onClick={() => setStep(1)}
+                          className="text-xs tracking-widest uppercase text-zinc-400 hover:text-[#2b2320] transition-colors py-2"
+                        >
+                          ← Back
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {step === 3 && (
+                    <div className="space-y-6">
+                      <h2 className="font-brand-luxury text-sm tracking-widest uppercase text-[#2b2320] mb-2">
+                        Payment Details
+                      </h2>
+
+                      <div className="space-y-4">
+                        <Field label="Card Number" id="cardNumber">
+                          <input
+                            id="cardNumber"
+                            type="text"
+                            placeholder="0000 0000 0000 0000"
+                            value={payment.cardNumber}
+                            onChange={(e) =>
+                              setPayment({
+                                ...payment,
+                                cardNumber: formatCard(e.target.value),
+                              })
+                            }
+                            maxLength={19}
+                            className={inputCls}
+                          />
+                        </Field>
+
+                        <div className="grid grid-cols-2 gap-4">
+                          <Field label="Expiry Date" id="expiry">
+                            <input
+                              id="expiry"
+                              type="text"
+                              placeholder="MM/YY"
+                              value={payment.expiry}
+                              onChange={(e) =>
+                                setPayment({
+                                  ...payment,
+                                  expiry: formatExpiry(e.target.value),
+                                })
+                              }
+                              maxLength={5}
+                              className={inputCls}
+                            />
+                          </Field>
+
+                          <Field label="CVV" id="cvv">
+                            <input
+                              id="cvv"
+                              type="password"
+                              placeholder="•••"
+                              value={payment.cvv}
+                              onChange={(e) =>
+                                setPayment({
+                                  ...payment,
+                                  cvv: e.target.value
+                                    .replace(/\D/g, "")
+                                    .slice(0, 4),
+                                })
+                              }
+                              maxLength={4}
+                              className={inputCls}
+                            />
+                          </Field>
+                        </div>
+
+                        <Field label="Name on Card" id="nameOnCard">
+                          <input
+                            id="nameOnCard"
+                            type="text"
+                            placeholder="As it appears on card"
+                            value={payment.nameOnCard}
+                            onChange={(e) =>
+                              setPayment({
+                                ...payment,
+                                nameOnCard: e.target.value,
+                              })
+                            }
+                            className={inputCls}
+                          />
+                        </Field>
+
+                        <label className="flex items-center gap-3 cursor-pointer group">
+                          <input
+                            type="checkbox"
+                            checked={payment.sameAsShipping}
+                            onChange={(e) =>
+                              setPayment({
+                                ...payment,
+                                sameAsShipping: e.target.checked,
+                              })
+                            }
+                            className="w-4 h-4 accent-[#2b2320]"
+                          />
+
+                          <span className="text-sm text-zinc-600 group-hover:text-[#2b2320] transition-colors">
+                            Billing address same as shipping
+                          </span>
+                        </label>
+                      </div>
+
+                      <div className="flex items-center gap-2 text-xs text-zinc-400">
+                        <svg
+                          className="w-3.5 h-3.5 flex-shrink-0"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth={2}
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
+                          />
+                        </svg>
+
+                        Your payment information is encrypted and secure.
+                      </div>
+
+                      <div className="flex flex-col gap-3">
+                        <button
+                          onClick={handlePlaceOrder}
+                          className="w-full bg-[#2b2320] text-white text-xs tracking-widest uppercase py-4 rounded-lg hover:bg-black transition-colors"
+                        >
+                          Place Order
+                        </button>
+
+                        <button
+                          onClick={() => setStep(2)}
+                          className="text-xs tracking-widest uppercase text-zinc-400 hover:text-[#2b2320] transition-colors py-2"
+                        >
+                          ← Back
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                <div className="hidden lg:block lg:col-span-2 mt-0">
+                  <div className="sticky top-28">
+                    <OrderSummary
+                      shippingOption={selectedShipping}
+                      items={cartItems}
+                    />
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+      </main>
+
+      <Footer />
+    </div>
+  );
+}
