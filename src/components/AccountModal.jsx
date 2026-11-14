@@ -3,11 +3,49 @@
 import React, { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { X, User, Lock, Mail, ShieldCheck, ArrowRight } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 export default function AccountModal({ isOpen, onClose }) {
+  const router = useRouter();
   const overlayRef = useRef(null);
   const modalRef = useRef(null);
   const [tab, setTab] = useState("login"); // 'login' | 'register'
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError("");
+    setIsSubmitting(true);
+
+    const formData = new FormData(event.currentTarget);
+    const endpoint = tab === "register" ? "/api/auth/register" : "/api/auth/login";
+    const body = {
+      email: formData.get("email"),
+      password: formData.get("password"),
+    };
+
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        setError(result.error || "Unable to continue.");
+        return;
+      }
+
+      onClose();
+      router.refresh();
+    } catch {
+      setError("Unable to reach the server. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
 
   useEffect(() => {
     if (!overlayRef.current || !modalRef.current) return;
@@ -75,7 +113,11 @@ export default function AccountModal({ isOpen, onClose }) {
         {/* Tab switch */}
         <div className="flex border-b border-zinc-200">
           <button
-            onClick={() => setTab("login")}
+            type="button"
+            onClick={() => {
+              setTab("login");
+              setError("");
+            }}
             className={`flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors ${
               tab === "login"
                 ? "border-b-2 border-black text-black"
@@ -85,7 +127,11 @@ export default function AccountModal({ isOpen, onClose }) {
             Sign In
           </button>
           <button
-            onClick={() => setTab("register")}
+            type="button"
+            onClick={() => {
+              setTab("register");
+              setError("");
+            }}
             className={`flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors ${
               tab === "register"
                 ? "border-b-2 border-black text-black"
@@ -97,15 +143,19 @@ export default function AccountModal({ isOpen, onClose }) {
         </div>
 
         {/* Form Body */}
-        <div className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div className="space-y-1">
-            <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+            <label htmlFor="account-email" className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
               Email Address
             </label>
             <div className="relative flex items-center">
               <Mail className="absolute left-3 w-4 h-4 text-zinc-400" />
               <input
+                id="account-email"
+                name="email"
                 type="email"
+                autoComplete="email"
+                required
                 placeholder="client@zaroon.com"
                 className="w-full pl-9 pr-3 py-2.5 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-black transition-colors"
               />
@@ -114,7 +164,7 @@ export default function AccountModal({ isOpen, onClose }) {
 
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <label className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+              <label htmlFor="account-password" className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">
                 Password
               </label>
               {tab === "login" && (
@@ -129,7 +179,12 @@ export default function AccountModal({ isOpen, onClose }) {
             <div className="relative flex items-center">
               <Lock className="absolute left-3 w-4 h-4 text-zinc-400" />
               <input
+                id="account-password"
+                name="password"
                 type="password"
+                autoComplete={tab === "login" ? "current-password" : "new-password"}
+                minLength={tab === "register" ? 8 : undefined}
+                required
                 placeholder="••••••••••••"
                 className="w-full pl-9 pr-3 py-2.5 text-xs bg-zinc-50 border border-zinc-200 rounded-lg focus:outline-none focus:border-black transition-colors"
               />
@@ -137,18 +192,29 @@ export default function AccountModal({ isOpen, onClose }) {
           </div>
 
           <button
-            onClick={onClose}
+            type="submit"
+            disabled={isSubmitting}
             className="w-full flex items-center justify-center gap-2 rounded-lg bg-black py-3 text-xs font-bold uppercase tracking-widest text-white hover:bg-zinc-800 transition-colors shadow-md mt-2"
           >
-            {tab === "login" ? "Enter Atelier" : "Join Zaroon Club"}
+            {isSubmitting
+              ? "Please wait..."
+              : tab === "login"
+                ? "Enter Atelier"
+                : "Join Zaroon Club"}
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
+
+          {error && (
+            <p role="alert" className="text-center text-xs text-red-700">
+              {error}
+            </p>
+          )}
 
           <div className="flex items-center gap-2 justify-center text-[11px] text-zinc-400 pt-2">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
             <span>Encrypted 256-bit client concierge security</span>
           </div>
-        </div>
+        </form>
       </div>
     </div>
   );

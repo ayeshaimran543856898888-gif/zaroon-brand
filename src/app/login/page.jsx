@@ -1,13 +1,53 @@
+"use client";
+
+import { useState } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import Link from "next/link";
-
-// ── Client-only form component ──────────────────────────────────────────────
-"use client";
+import { useRouter } from "next/navigation";
 
 function LoginForm() {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError("");
+    setIsSubmitting(true);
+
+    const formData = new FormData(event.currentTarget);
+
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: formData.get("email"),
+          password: formData.get("password"),
+        }),
+      });
+      const result = await response.json();
+
+      if (!response.ok) {
+        setError(result.error || "Unable to sign in.");
+        return;
+      }
+
+      router.replace("/");
+      router.refresh();
+    } catch {
+      setError("Unable to reach the server. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  }
+
   return (
-    <form className="w-full max-w-md mx-auto space-y-6" noValidate>
+    <form
+      onSubmit={handleSubmit}
+      className="w-full max-w-md mx-auto space-y-6"
+    >
       {/* Heading */}
       <div className="text-center mb-8">
         <h1 className="font-brand-luxury text-3xl tracking-widest text-[#2b2320] uppercase mb-2">
@@ -34,6 +74,7 @@ function LoginForm() {
         </label>
         <input
           id="email"
+          name="email"
           type="email"
           autoComplete="email"
           required
@@ -60,6 +101,7 @@ function LoginForm() {
         </div>
         <input
           id="password"
+          name="password"
           type="password"
           autoComplete="current-password"
           required
@@ -71,10 +113,17 @@ function LoginForm() {
       {/* Submit */}
       <button
         type="submit"
+        disabled={isSubmitting}
         className="w-full bg-[#2b2320] text-white uppercase tracking-wider text-sm py-4 hover:bg-amber-800 transition-colors duration-300 font-semibold"
       >
-        Sign In
+        {isSubmitting ? "Signing In..." : "Sign In"}
       </button>
+
+      {error && (
+        <p role="alert" className="text-center text-sm text-red-700">
+          {error}
+        </p>
+      )}
 
       {/* Divider */}
       <div className="relative flex items-center gap-4 py-2">

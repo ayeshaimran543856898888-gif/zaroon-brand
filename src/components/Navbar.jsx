@@ -32,16 +32,7 @@ export default function Navbar({ isScrolledFromParent }) {
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [isMobileOpen, setIsMobileOpen] = useState(false);
 
-  const [cartItems, setCartItems] = useState([
-    {
-      id: "m1",
-      name: "Italian Structured Linen Shirt",
-      category: "Men's Luxury Shirts",
-      price: 185,
-      primaryImage:
-        "https://images.unsplash.com/photo-1565084888279-aca607ecce0c?q=80&w=900&auto=format&fit=crop",
-    },
-  ]);
+ const [cartItems, setCartItems] = useState([]);
 
   const pathname = usePathname();
   const isHome = pathname === "/";

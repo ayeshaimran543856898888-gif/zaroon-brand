@@ -64,8 +64,8 @@ function ProgressBar({ step }) {
                   isDone
                     ? "bg-[#2b2320] border-[#2b2320] text-white"
                     : isActive
-                    ? "bg-amber-500 border-amber-500 text-white"
-                    : "bg-white border-zinc-200 text-zinc-400"
+                      ? "bg-amber-500 border-amber-500 text-white"
+                      : "bg-white border-zinc-200 text-zinc-400"
                 }`}
               >
                 {isDone ? (
@@ -92,8 +92,8 @@ function ProgressBar({ step }) {
                   isActive
                     ? "text-amber-600 font-medium"
                     : isDone
-                    ? "text-[#2b2320]"
-                    : "text-zinc-400"
+                      ? "text-[#2b2320]"
+                      : "text-zinc-400"
                 }`}
               >
                 {label}
@@ -116,9 +116,8 @@ function ProgressBar({ step }) {
 
 function OrderSummary({ shippingOption, items }) {
   const subtotal = items.reduce(
-    (sum, item) =>
-      sum + Number(item.price || 0) * Number(item.qty || 1),
-    0
+    (sum, item) => sum + Number(item.price || 0) * Number(item.qty || 1),
+    0,
   );
 
   const shipping = shippingOption?.price || 0;
@@ -164,9 +163,7 @@ function OrderSummary({ shippingOption, items }) {
             </div>
 
             <p className="text-xs font-medium text-[#2b2320] flex-shrink-0">
-              {formatPrice(
-                Number(item.price || 0) * Number(item.qty || 1)
-              )}
+              {formatPrice(Number(item.price || 0) * Number(item.qty || 1))}
             </p>
           </div>
         ))}
@@ -200,15 +197,9 @@ function OrderSummary({ shippingOption, items }) {
   );
 }
 
-function OrderConfirmation() {
-  const [orderNum] = useState(
-    () => "ZRN-" + Math.floor(100000 + Math.random() * 900000)
-  );
-
+function OrderConfirmation({ orderNumber, email }) {
   return (
     <div className="min-h-screen bg-white flex flex-col">
-      <Navbar isScrolledFromParent={true} />
-
       <main className="flex-1 flex items-center justify-center px-4 pt-28 pb-20">
         <div className="text-center max-w-md mx-auto">
           <div className="w-20 h-20 rounded-full bg-emerald-50 flex items-center justify-center mx-auto mb-6">
@@ -239,9 +230,7 @@ function OrderConfirmation() {
           <div className="bg-zinc-50 rounded-xl p-6 text-left space-y-3 mb-8">
             <div className="flex justify-between text-sm">
               <span className="text-zinc-500">Order Number</span>
-              <span className="font-medium text-[#2b2320]">
-                {orderNum}
-              </span>
+              <span className="font-medium text-[#2b2320]">{orderNumber}</span>
             </div>
 
             <div className="flex justify-between text-sm">
@@ -253,9 +242,7 @@ function OrderConfirmation() {
 
             <div className="flex justify-between text-sm">
               <span className="text-zinc-500">Confirmation sent to</span>
-              <span className="font-medium text-[#2b2320]">
-                your email
-              </span>
+              <span className="font-medium text-[#2b2320]">{email}</span>
             </div>
           </div>
 
@@ -272,10 +259,10 @@ function OrderConfirmation() {
     </div>
   );
 }
-
 export default function CheckoutPage() {
   const [step, setStep] = useState(1);
   const [orderPlaced, setOrderPlaced] = useState(false);
+  const [orderNumber, setOrderNumber] = useState("");
   const [cartItems, setCartItems] = useState([]);
   const [cartLoaded, setCartLoaded] = useState(false);
 
@@ -290,9 +277,7 @@ export default function CheckoutPage() {
     postalCode: "",
   });
 
-  const [selectedShipping, setSelectedShipping] = useState(
-    SHIPPING_OPTIONS[0]
-  );
+  const [selectedShipping, setSelectedShipping] = useState(SHIPPING_OPTIONS[0]);
 
   const [summaryOpen, setSummaryOpen] = useState(false);
 
@@ -306,9 +291,7 @@ export default function CheckoutPage() {
 
   useEffect(() => {
     try {
-      const savedCart = JSON.parse(
-        localStorage.getItem("zaroon-cart") || "[]"
-      );
+      const savedCart = JSON.parse(localStorage.getItem("zaroon-cart") || "[]");
 
       setCartItems(Array.isArray(savedCart) ? savedCart : []);
     } catch (error) {
@@ -337,14 +320,87 @@ export default function CheckoutPage() {
   const inputCls =
     "border border-zinc-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:border-[#2b2320] w-full transition-colors bg-white";
 
-  const handlePlaceOrder = () => {
+  const handlePlaceOrder = async () => {
     if (cartItems.length === 0) {
       alert("Your cart is empty!");
       return;
     }
 
-    localStorage.removeItem("zaroon-cart");
-    setOrderPlaced(true);
+    if (
+      !info.email ||
+      !info.phone ||
+      !info.firstName ||
+      !info.address ||
+      !info.city
+    ) {
+      alert("Please complete your shipping information.");
+      setStep(1);
+      return;
+    }
+
+    try {
+      const subtotal = cartItems.reduce(
+        (sum, item) => sum + Number(item.price || 0) * Number(item.qty || 1),
+        0,
+      );
+
+      const shippingCost = Number(selectedShipping.price || 0);
+
+      const orderData = {
+        customer: {
+          firstName: info.firstName,
+          lastName: info.lastName,
+          email: info.email,
+          phone: info.phone,
+        },
+
+        shippingAddress: {
+          address: info.address,
+          city: info.city,
+          country: info.country,
+          postalCode: info.postalCode,
+        },
+
+        items: cartItems.map((item) => ({
+          productId: String(item._id || item.id || ""),
+          slug: item.slug || "",
+          name: item.name || item.title || "Product",
+          image: item.image || item.primaryImage || "",
+          size: item.size || "",
+          price: Number(item.price || 0),
+          qty: Number(item.qty || 1),
+        })),
+
+        shippingMethod: selectedShipping.label,
+        shippingCost,
+        subtotal,
+        total: subtotal + shippingCost,
+      };
+
+      const response = await fetch("/api/orders", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(orderData),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Order could not be placed.");
+      }
+
+      setOrderNumber(result.orderNumber);
+
+      localStorage.removeItem("zaroon-cart");
+
+      setCartItems([]);
+      setOrderPlaced(true);
+    } catch (error) {
+      console.error("Place Order Error:", error);
+      alert(error.message || "Something went wrong!");
+    }
   };
 
   if (!cartLoaded) {
@@ -355,12 +411,8 @@ export default function CheckoutPage() {
     );
   }
 
-  if (orderPlaced) return <OrderConfirmation />;
-
   return (
     <div className="min-h-screen bg-white flex flex-col">
-      <Navbar isScrolledFromParent={true} />
-
       <main className="flex-1 pt-28 pb-20">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <nav className="mb-6 flex items-center gap-2 text-xs tracking-widest uppercase text-zinc-400">
@@ -550,7 +602,6 @@ export default function CheckoutPage() {
                           </Field>
                         </div>
                       </div>
-
                       <button
                         onClick={() => setStep(2)}
                         className="w-full bg-[#2b2320] text-white text-xs tracking-widest uppercase py-4 rounded-lg hover:bg-black transition-colors"
@@ -738,7 +789,6 @@ export default function CheckoutPage() {
                             d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"
                           />
                         </svg>
-
                         Your payment information is encrypted and secure.
                       </div>
 
@@ -774,8 +824,6 @@ export default function CheckoutPage() {
           )}
         </div>
       </main>
-
-      <Footer />
     </div>
   );
 }

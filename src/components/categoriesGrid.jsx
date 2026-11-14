@@ -40,39 +40,39 @@ const collection = [
 const products = [
   {
     id: 1,
-    name: "Women Leather Jacket",
+    name: "Children’s quilted zip-front jacket",
     image: "/junnior-1.webp",
     hoverImage: "/junnior-1.webp",
     price: 1750,
     originalPrice: 3500,
-    link: "/collection/juniors",
+    link: "/juniors",
   },
   {
     id: 2,
-    name: "Women Leather Jacket",
+    name: "Trouser for Boys",
     image: "/junior-2.webp",
     hoverImage: "/junior--2.jpg",
     price: 999,
     originalPrice: 1500,
-    link: "/collection/juniors",
+    link: "/juniors",
   },
   {
     id: 3,
-    name: "Women Leather Jacket",
+    name: "Boys Waffle‑knit Sweater",
     image: "/junior-3.webp",
     hoverImage: "/junior-3.webp",
     price: 1499,
     originalPrice: 3000,
-    link: "/collection/juniors",
+    link: "/juniors",
   },
   {
     id: 4,
-    name: "Women Leather Jacket",
+    name: "Girls Winter Tracksuit",
     image: "/junior-4.webp",
     hoverImage: "/junior--4.webp",
     price: 2499,
     originalPrice: 5000,
-    link: "/collection/juniors",
+    link: "/juniors",
   },
   {
     id: 5,
@@ -90,7 +90,7 @@ const products = [
     hoverImage: "/junior--6.webp",
     price: 1900,
     originalPrice: 5000,
-    link: "/collection/juniors",
+    link: "/juniors",
   },
   {
     id: 7,
@@ -99,16 +99,16 @@ const products = [
     hoverImage: "/women--1.webp",
     price: 6000,
     originalPrice: 15000,
-    link: "/collection/womens",
+    link: "/womens",
   },
   {
     id: 8,
-    name: "Women Leather Jacket",
+    name: "Women pents",
     image: "/women-2.webp",
     hoverImage: "/women--2.webp",
     price: 1900,
     originalPrice: 4000,
-    link: "/collection/womens",
+    link: "/womens",
   },
 ];
 
@@ -118,32 +118,51 @@ function ProductCard({ product }) {
   );
 
   return (
-    <Link href={product.link} className="group block">
-      <div className="relative aspect-3/4 overflow-hidden bg-zinc-100">
-        <Image
-          src={product.image}
-          alt={product.name}
-          fill
-          sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw"
-          className="object-cover transition-opacity duration-500 group-hover:opacity-0"
-        />
-        <Image
-          src={product.hoverImage}
-          alt={`${product.name} hover`}
-          fill
-          sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw"
-          className="object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100"
-        />
-        <span className="absolute left-2 top-2 z-10 bg-black px-2 py-1 text-[10px] font-medium text-white sm:text-xs">
-          {discount}% OFF
-        </span>
-        <div className="absolute inset-x-0 bottom-0 z-10 flex translate-y-0 items-center justify-between border-t border-zinc-200 bg-white px-3 py-2.5 transition-transform duration-300 sm:translate-y-full sm:group-hover:translate-y-0">
-          <button
-            type="button"
-            className="text-xs text-zinc-800 hover:text-black sm:text-sm"
-          >
-            Add to Basket
-          </button>
+    <div className="group block">
+      <Link href={product.link} className="block">
+        <div className="relative aspect-3/4 overflow-hidden bg-zinc-100">
+          <Image
+            src={product.image}
+            alt={product.name}
+            fill
+            sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw"
+            className="object-cover transition-opacity duration-500 group-hover:opacity-0"
+          />
+
+          <Image
+            src={product.hoverImage}
+            alt={`${product.name} hover`}
+            fill
+            sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw"
+            className="object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100"
+          />
+
+          <span className="absolute left-2 top-2 z-10 bg-black px-2 py-1 text-[10px] font-medium text-white sm:text-xs">
+            {discount}% OFF
+          </span>
+        </div>
+
+        <div className="px-1 pt-3 text-center">
+          <h3 className="text-xs text-zinc-800 sm:text-sm">{product.name}</h3>
+
+          <p className="mt-1 text-xs font-semibold text-zinc-900 sm:text-sm">
+            Rs.{product.price.toLocaleString("en-PK")}{" "}
+            <span className="font-normal text-zinc-500 line-through">
+              Rs.{product.originalPrice.toLocaleString("en-PK")}
+            </span>
+          </p>
+        </div>
+      </Link>
+
+      <div className="flex items-center justify-between border-t border-zinc-200 bg-white px-3 py-2.5">
+        <Link
+          href={product.link}
+          className="text-xs text-zinc-800 hover:text-black sm:text-sm"
+        >
+          Add to Basket
+        </Link>
+
+        <Link href={product.link} aria-label="View collection">
           <svg
             width="18"
             height="18"
@@ -156,21 +175,12 @@ function ProductCard({ product }) {
             <path d="M6 7h12l1 13H5L6 7z" />
             <path d="M9 7V5a3 3 0 0 1 6 0v2" />
           </svg>
-        </div>
+        </Link>
       </div>
-
-      <div className="px-1 pt-3 text-center">
-        <h3 className="text-xs text-zinc-800 sm:text-sm">{product.name}</h3>
-        <p className="mt-1 text-xs font-semibold text-zinc-900 sm:text-sm">
-          Rs.{product.price.toLocaleString("en-PK")}{" "}
-          <span className="font-normal text-zinc-500 line-through">
-            Rs.{product.originalPrice.toLocaleString("en-PK")}
-          </span>
-        </p>
-      </div>
-    </Link>
+    </div>
   );
 }
+
 function QualitySection() {
   return (
     <section className="w-full bg-white">
@@ -188,8 +198,8 @@ function QualitySection() {
         <div className="mt-10 space-y-6 text-sm leading-relaxed text-zinc-700 sm:text-base">
           <p>
             At Zaroon, quality is never an afterthought. Every piece begins with
-            carefully selected fabrics, is crafted for a modern fit, and finished
-            with attention to every detail.
+            carefully selected fabrics, is crafted for a modern fit, and
+            finished with attention to every detail.
           </p>
           <p>
             From everyday essentials to standout styles, we create clothing that
@@ -197,7 +207,7 @@ function QualitySection() {
             quality, and a style that stays with you, wash after wash.
           </p>
         </div>
-        
+
         <Link
           href="/juniors"
           className="mt-12 inline-block bg-zinc-800 px-10 py-4 text-xs font-medium uppercase tracking-[0.2em] text-white transition-colors duration-300 hover:bg-black sm:text-sm"
@@ -208,10 +218,6 @@ function QualitySection() {
     </section>
   );
 }
-
-
-
-
 
 export default function CategoriesGrid() {
   return (
@@ -310,7 +316,7 @@ export default function CategoriesGrid() {
           ))}
         </div>
       </div>
-      
+
       <div className="mx-auto grid w-full max-w-[1800px] grid-cols-1 gap-3 px-2 pb-12 sm:grid-cols-2 sm:gap-5 sm:px-4">
         <Link
           href="/juniors"
@@ -350,7 +356,7 @@ export default function CategoriesGrid() {
           </div>
         </Link>
       </div>
-      <QualitySection/>
+      <QualitySection />
     </section>
-  )};
-    
+  );
+}

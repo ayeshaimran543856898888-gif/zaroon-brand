@@ -1,584 +1,1161 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
-import Image from "next/image";
-import { products } from "@/data/products";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   LayoutDashboard,
   Package,
-  ShoppingCart,
+  ShoppingBag,
   Users,
-  TrendingUp,
+  Layers,
   Settings,
-  Menu,
-  X,
-  Bell,
-  Search,
-  ChevronRight,
-  Eye,
+  Plus,
   Edit,
   Trash2,
-  Plus,
-  ArrowUp,
-  ArrowDown,
+  LogOut,
+  X,
+  Menu,
+  Search,
+  TrendingUp,
+  CheckCircle,
+  Eye,
 } from "lucide-react";
 
-// ─── Static Data ──────────────────────────────────────────────────────────────
-
-const recentOrders = [
-  {
-    id: "#ZR-10482",
-    customer: "Sophie Langford",
-    items: 2,
-    amount: "$410.00",
-    status: "Delivered",
-    date: "Oct 28, 2026",
-  },
-  {
-    id: "#ZR-10481",
-    customer: "Rayan Malik",
-    items: 1,
-    amount: "$185.00",
-    status: "Processing",
-    date: "Oct 28, 2026",
-  },
-  {
-    id: "#ZR-10480",
-    customer: "Isabelle Moreau",
-    items: 3,
-    amount: "$855.00",
-    status: "Shipped",
-    date: "Oct 27, 2026",
-  },
-  {
-    id: "#ZR-10479",
-    customer: "Luca Ferretti",
-    items: 1,
-    amount: "$420.00",
-    status: "Delivered",
-    date: "Oct 27, 2026",
-  },
-  {
-    id: "#ZR-10478",
-    customer: "Amara Osei",
-    items: 2,
-    amount: "$630.00",
-    status: "Cancelled",
-    date: "Oct 26, 2026",
-  },
-  {
-    id: "#ZR-10477",
-    customer: "James Whitfield",
-    items: 1,
-    amount: "$240.00",
-    status: "Delivered",
-    date: "Oct 26, 2026",
-  },
-  {
-    id: "#ZR-10476",
-    customer: "Nadia Petrova",
-    items: 4,
-    amount: "$1,120.00",
-    status: "Shipped",
-    date: "Oct 25, 2026",
-  },
-  {
-    id: "#ZR-10475",
-    customer: "Carlos Vega",
-    items: 2,
-    amount: "$395.00",
-    status: "Processing",
-    date: "Oct 25, 2026",
-  },
+const GENDERS = [
+  { value: "men", label: "Men's" },
+  { value: "women", label: "Women's" },
+  { value: "juniors", label: "Juniors" },
 ];
 
-const navItems = [
-  { key: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { key: "products", label: "Products", icon: Package },
-  { key: "orders", label: "Orders", icon: ShoppingCart },
-  { key: "customers", label: "Customers", icon: Users },
-  { key: "analytics", label: "Analytics", icon: TrendingUp },
-  { key: "settings", label: "Settings", icon: Settings },
-];
-
-const statusStyles = {
-  Delivered: "bg-green-100 text-green-700",
-  Processing: "bg-amber-100 text-amber-700",
-  Shipped: "bg-blue-100 text-blue-700",
-  Cancelled: "bg-red-100 text-red-700",
+const EMPTY_FORM = {
+  name: "",
+  gender: "men",
+  category: "",
+  collection: "",
+  price: "",
+  mrp: "",
+  sizes: "S,M,L,XL",
+  description: "",
+  image: "",
+  hoverImage: "",
+  active: true,
 };
 
-// ─── Sub-components ───────────────────────────────────────────────────────────
-
-function StatCard({ icon: Icon, iconBg, label, value, trend, trendUp }) {
-  return (
-    <div className="bg-white rounded-xl shadow-sm p-5 flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <span className={`w-10 h-10 rounded-full flex items-center justify-center ${iconBg}`}>
-          <Icon size={18} className="text-white" />
-        </span>
-        <span
-          className={`flex items-center gap-1 text-xs font-semibold ${
-            trendUp ? "text-green-600" : "text-red-500"
-          }`}
-        >
-          {trendUp ? <ArrowUp size={13} /> : <ArrowDown size={13} />}
-          {trend}
-        </span>
-      </div>
-      <div>
-        <p className="text-2xl font-bold text-[#2b2320]">{value}</p>
-        <p className="text-xs text-zinc-500 uppercase tracking-widest mt-0.5">{label}</p>
-      </div>
-    </div>
-  );
-}
-
-function PlaceholderSection({ icon: Icon, title, description }) {
-  return (
-    <div className="flex flex-col items-center justify-center py-28 gap-4 text-center">
-      <div className="w-20 h-20 rounded-full bg-zinc-100 flex items-center justify-center">
-        <Icon size={36} className="text-zinc-400" />
-      </div>
-      <h2 className="text-xl font-bold tracking-widest uppercase text-[#2b2320]">{title}</h2>
-      <p className="text-sm text-zinc-500 max-w-xs">{description}</p>
-    </div>
-  );
-}
-
-// ─── Main Component ───────────────────────────────────────────────────────────
-
 export default function AdminPage() {
-  const [activeSection, setActiveSection] = useState("dashboard");
+  const router = useRouter();
+
+  const [products, setProducts] = useState([]);
+  const [orders, setOrders] = useState([]);
+  const [orderSearch, setOrderSearch] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("ALL");
+  const [ordersLoading, setOrdersLoading] = useState(false);
+  const [ordersError, setOrdersError] = useState("");
+  const [orderDateFilter, setOrderDateFilter] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [editing, setEditing] = useState(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [activeTab, setActiveTab] = useState("Dashboard");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [search, setSearch] = useState("");
 
-  // Derived product counts
-  const mensCount = products.filter((p) => p.categoryGroup === "mens").length;
-  const womensCount = products.filter((p) => p.categoryGroup === "womens").length;
-  const juniorsCount = products.filter((p) => p.categoryGroup === "juniors").length;
-  const totalProducts = products.length;
+  async function loadProducts() {
+    setLoading(true);
+    setError("");
 
-  const topProducts = products.slice(0, 6);
+    try {
+      const res = await fetch("/api/products?active=false&limit=200", {
+        cache: "no-store",
+      });
 
-  function handleNav(key) {
-    setActiveSection(key);
-    setSidebarOpen(false);
-  }
+      const data = await res.json();
 
-  // ── Sidebar ────────────────────────────────────────────────────────────────
-  const Sidebar = ({ mobile = false }) => (
-    <aside
-      className={`
-        flex flex-col bg-[#2b2320] text-white
-        ${mobile
-          ? "fixed inset-y-0 left-0 z-50 w-64 shadow-2xl transition-transform duration-300"
-          : "hidden lg:flex w-60 min-h-screen fixed top-0 left-0 z-30"
-        }
-      `}
-    >
-      {/* Logo */}
-      <div className="flex items-center gap-3 px-5 py-6 border-b border-white/10">
-        <div className="w-8 h-8 bg-amber-400 flex items-center justify-center rounded text-[#2b2320] font-black text-sm">
-          Z
-        </div>
-        <span className="text-lg font-bold tracking-[0.18em] uppercase">Zaroon</span>
-        {mobile && (
-          <button
-            onClick={() => setSidebarOpen(false)}
-            className="ml-auto text-white/60 hover:text-white"
-            aria-label="Close sidebar"
-          >
-            <X size={20} />
-          </button>
-        )}
-      </div>
+      if (!res.ok) {
+        throw new Error(data.error || "Products load nahi hue");
+      }
 
-      {/* Nav */}
-      <nav className="flex-1 py-4 overflow-y-auto">
-        {navItems.map(({ key, label, icon: Icon }) => {
-          const isActive = activeSection === key;
-          return (
-            <button
-              key={key}
-              onClick={() => handleNav(key)}
-              className={`
-                w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors
-                ${isActive
-                  ? "bg-white/15 text-amber-300 border-l-2 border-amber-400"
-                  : "text-white/70 hover:bg-white/10 hover:text-white border-l-2 border-transparent"
-                }
-              `}
-            >
-              <Icon size={17} />
-              <span className="uppercase tracking-widest text-xs font-semibold">{label}</span>
-              {isActive && <ChevronRight size={14} className="ml-auto opacity-60" />}
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* Admin profile */}
-      <div className="flex items-center gap-3 px-4 py-5 border-t border-white/10">
-        <div className="w-8 h-8 rounded-full bg-amber-400 flex items-center justify-center text-[#2b2320] font-bold text-sm shrink-0">
-          A
-        </div>
-        <div className="min-w-0">
-          <p className="text-xs font-semibold text-white truncate">Admin User</p>
-          <p className="text-[10px] text-white/50 truncate">zaroon@admin.com</p>
-        </div>
-      </div>
-    </aside>
-  );
-
-  // ── Dashboard content ──────────────────────────────────────────────────────
-  const DashboardContent = () => (
-    <div className="space-y-8">
-      {/* Stats */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          icon={Package}
-          iconBg="bg-amber-500"
-          label="Total Products"
-          value={totalProducts}
-          trend="+12%"
-          trendUp
-        />
-        <StatCard
-          icon={ShoppingCart}
-          iconBg="bg-blue-500"
-          label="Total Orders"
-          value="247"
-          trend="+8%"
-          trendUp
-        />
-        <StatCard
-          icon={TrendingUp}
-          iconBg="bg-green-500"
-          label="Total Revenue"
-          value="$48,320"
-          trend="+21%"
-          trendUp
-        />
-        <StatCard
-          icon={Users}
-          iconBg="bg-purple-500"
-          label="Active Customers"
-          value="1,842"
-          trend="-3%"
-          trendUp={false}
-        />
-      </div>
-
-      {/* Product breakdown */}
-      <div className="grid grid-cols-3 gap-3">
-        {[
-          { label: "Men's", count: mensCount, color: "bg-blue-50 border-blue-200 text-blue-700" },
-          { label: "Women's", count: womensCount, color: "bg-pink-50 border-pink-200 text-pink-700" },
-          { label: "Juniors", count: juniorsCount, color: "bg-amber-50 border-amber-200 text-amber-700" },
-        ].map(({ label, count, color }) => (
-          <div key={label} className={`rounded-lg border px-4 py-3 text-center ${color}`}>
-            <p className="text-xl font-bold">{count}</p>
-            <p className="text-[10px] uppercase tracking-widest font-semibold mt-0.5">{label}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Recent Orders */}
-      <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-100">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-[#2b2320]">Recent Orders</h2>
-          <button
-            onClick={() => setActiveSection("orders")}
-            className="text-xs text-amber-600 hover:text-amber-700 font-semibold uppercase tracking-wider"
-          >
-            View All
-          </button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-zinc-50">
-              <tr>
-                <th className="text-left px-5 py-3 text-[10px] uppercase tracking-widest text-zinc-500 font-semibold">Order ID</th>
-                <th className="text-left px-5 py-3 text-[10px] uppercase tracking-widest text-zinc-500 font-semibold">Customer</th>
-                <th className="text-left px-5 py-3 text-[10px] uppercase tracking-widest text-zinc-500 font-semibold hidden sm:table-cell">Items</th>
-                <th className="text-left px-5 py-3 text-[10px] uppercase tracking-widest text-zinc-500 font-semibold">Amount</th>
-                <th className="text-left px-5 py-3 text-[10px] uppercase tracking-widest text-zinc-500 font-semibold">Status</th>
-                <th className="text-left px-5 py-3 text-[10px] uppercase tracking-widest text-zinc-500 font-semibold hidden md:table-cell">Date</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-50">
-              {recentOrders.map((order) => (
-                <tr key={order.id} className="hover:bg-zinc-50 transition-colors">
-                  <td className="px-5 py-3.5 font-mono text-xs text-zinc-600">{order.id}</td>
-                  <td className="px-5 py-3.5 text-zinc-800 font-medium text-xs">{order.customer}</td>
-                  <td className="px-5 py-3.5 text-zinc-500 text-xs hidden sm:table-cell">{order.items}</td>
-                  <td className="px-5 py-3.5 text-zinc-800 font-semibold text-xs">{order.amount}</td>
-                  <td className="px-5 py-3.5">
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider ${statusStyles[order.status]}`}
-                    >
-                      {order.status}
-                    </span>
-                  </td>
-                  <td className="px-5 py-3.5 text-zinc-400 text-xs hidden md:table-cell">{order.date}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Top Products */}
-      <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-100">
-          <h2 className="text-xs font-bold uppercase tracking-widest text-[#2b2320]">Top Products</h2>
-          <button
-            onClick={() => setActiveSection("products")}
-            className="text-xs text-amber-600 hover:text-amber-700 font-semibold uppercase tracking-wider"
-          >
-            View All
-          </button>
-        </div>
-        <div className="divide-y divide-zinc-50">
-          {topProducts.map((product) => (
-            <div key={product.id} className="flex items-center gap-4 px-5 py-3.5 hover:bg-zinc-50 transition-colors">
-              <div className="relative w-12 h-12 rounded-lg overflow-hidden shrink-0 bg-zinc-100">
-                <Image
-                  src={product.primaryImage}
-                  alt={product.name}
-                  fill
-                  sizes="48px"
-                  className="object-cover"
-                />
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-xs font-semibold text-zinc-800 truncate">{product.name}</p>
-                <p className="text-[10px] text-zinc-400 uppercase tracking-wider mt-0.5">{product.category}</p>
-              </div>
-              <div className="text-right shrink-0">
-                <p className="text-xs font-bold text-[#2b2320]">${product.price}</p>
-                {product.originalPrice && (
-                  <p className="text-[10px] text-zinc-400 line-through">${product.originalPrice}</p>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <Link
-                  href={`/products/${product.slug}`}
-                  className="w-7 h-7 rounded-lg bg-zinc-100 hover:bg-amber-100 flex items-center justify-center text-zinc-500 hover:text-amber-600 transition-colors"
-                  title="View product"
-                >
-                  <Eye size={13} />
-                </Link>
-                <button
-                  className="w-7 h-7 rounded-lg bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-500 transition-colors"
-                  title="Edit product"
-                >
-                  <Edit size={13} />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
-
-  // ── Products section ───────────────────────────────────────────────────────
-  const ProductsContent = () => (
-    <div className="space-y-5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-xs font-bold uppercase tracking-widest text-[#2b2320]">
-          All Products ({products.length})
-        </h2>
-        <button className="flex items-center gap-2 bg-[#2b2320] text-white text-xs px-4 py-2.5 rounded-lg hover:bg-[#3d3330] transition-colors uppercase tracking-wider font-semibold">
-          <Plus size={14} />
-          Add New Product
-        </button>
-      </div>
-      <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="bg-zinc-50 border-b border-zinc-100">
-              <tr>
-                <th className="text-left px-5 py-3 text-[10px] uppercase tracking-widest text-zinc-500 font-semibold">Product</th>
-                <th className="text-left px-5 py-3 text-[10px] uppercase tracking-widest text-zinc-500 font-semibold hidden sm:table-cell">Category</th>
-                <th className="text-left px-5 py-3 text-[10px] uppercase tracking-widest text-zinc-500 font-semibold">Price</th>
-                <th className="text-left px-5 py-3 text-[10px] uppercase tracking-widest text-zinc-500 font-semibold hidden md:table-cell">Original</th>
-                <th className="text-left px-5 py-3 text-[10px] uppercase tracking-widest text-zinc-500 font-semibold hidden lg:table-cell">Tag</th>
-                <th className="text-left px-5 py-3 text-[10px] uppercase tracking-widest text-zinc-500 font-semibold">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-50">
-              {products.map((product) => (
-                <tr key={product.id} className="hover:bg-zinc-50 transition-colors">
-                  <td className="px-5 py-3.5">
-                    <div className="flex items-center gap-3">
-                      <div className="relative w-10 h-10 rounded-lg overflow-hidden shrink-0 bg-zinc-100">
-                        <Image
-                          src={product.primaryImage}
-                          alt={product.name}
-                          fill
-                          sizes="40px"
-                          className="object-cover"
-                        />
-                      </div>
-                      <span className="text-xs font-semibold text-zinc-800 max-w-[140px] truncate">{product.name}</span>
-                    </div>
-                  </td>
-                  <td className="px-5 py-3.5 text-xs text-zinc-500 hidden sm:table-cell">{product.category}</td>
-                  <td className="px-5 py-3.5 text-xs font-bold text-[#2b2320]">${product.price}</td>
-                  <td className="px-5 py-3.5 text-xs text-zinc-400 hidden md:table-cell">
-                    {product.originalPrice ? `$${product.originalPrice}` : "—"}
-                  </td>
-                  <td className="px-5 py-3.5 hidden lg:table-cell">
-                    <span className="bg-amber-50 border border-amber-200 text-amber-700 text-[10px] px-2 py-0.5 rounded-full font-semibold uppercase tracking-wider">
-                      {product.tag}
-                    </span>
-                  </td>
-                  <td className="px-5 py-3.5">
-                    <div className="flex items-center gap-1.5">
-                      <Link
-                        href={`/products/${product.slug}`}
-                        className="w-7 h-7 rounded-lg bg-zinc-100 hover:bg-amber-100 flex items-center justify-center text-zinc-500 hover:text-amber-600 transition-colors"
-                        title="View"
-                      >
-                        <Eye size={13} />
-                      </Link>
-                      <button
-                        className="w-7 h-7 rounded-lg bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-500 transition-colors"
-                        title="Edit"
-                      >
-                        <Edit size={13} />
-                      </button>
-                      <button
-                        className="w-7 h-7 rounded-lg bg-red-50 hover:bg-red-100 flex items-center justify-center text-red-400 hover:text-red-600 transition-colors"
-                        title="Delete"
-                      >
-                        <Trash2 size={13} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-
-  // ── Render active section ──────────────────────────────────────────────────
-  function renderSection() {
-    switch (activeSection) {
-      case "dashboard":
-        return <DashboardContent />;
-      case "products":
-        return <ProductsContent />;
-      case "orders":
-        return (
-          <PlaceholderSection
-            icon={ShoppingCart}
-            title="Orders Coming Soon"
-            description="Full order management with filters, status updates, and export will be available here."
-          />
-        );
-      case "customers":
-        return (
-          <PlaceholderSection
-            icon={Users}
-            title="Customers Coming Soon"
-            description="Customer profiles, purchase history, and loyalty tracking will be available here."
-          />
-        );
-      case "analytics":
-        return (
-          <PlaceholderSection
-            icon={TrendingUp}
-            title="Analytics Coming Soon"
-            description="Revenue charts, conversion funnels, and traffic insights will be available here."
-          />
-        );
-      case "settings":
-        return (
-          <PlaceholderSection
-            icon={Settings}
-            title="Settings Coming Soon"
-            description="Brand configuration, user roles, notifications, and integrations will be available here."
-          />
-        );
-      default:
-        return null;
+      setProducts(data.products || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
     }
   }
 
-  // ── Page render ────────────────────────────────────────────────────────────
+  async function loadOrders() {
+    setOrdersLoading(true);
+    setOrdersError("");
+
+    try {
+      const res = await fetch("/api/orders", {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.message || "Orders load nahi hue");
+      }
+
+      setOrders(data.orders || []);
+    } catch (err) {
+      setOrdersError(err.message);
+    } finally {
+      setOrdersLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    loadProducts();
+  }, []);
+
+  useEffect(() => {
+    if (activeTab === "Orders") {
+      loadOrders();
+    }
+  }, [activeTab]);
+
+  const activeProducts = products.filter((p) => p.active !== false);
+  const inactiveProducts = products.filter((p) => p.active === false);
+
+  const filteredProducts = products.filter((p) =>
+    p.name?.toLowerCase().includes(search.toLowerCase()),
+  );
+
+  const categories = new Set(products.map((p) => p.category)).size;
+
+  function openNew() {
+    setForm(EMPTY_FORM);
+    setEditing("new");
+  }
+
+  function openEdit(p) {
+    setForm({
+      name: p.name || "",
+      gender: p.gender || "men",
+      category: p.category || "",
+      collection: p.collection || "",
+      price: p.price ?? "",
+      mrp: p.mrp ?? "",
+      sizes: (p.sizes || []).join(","),
+      description: p.description || "",
+      image: p.image || "",
+      hoverImage: p.hoverImage || "",
+      active: p.active !== false,
+    });
+
+    setEditing(p);
+  }
+
+  function closeForm() {
+    setEditing(null);
+    setError("");
+  }
+
+  function setField(key, value) {
+    setForm((f) => ({ ...f, [key]: value }));
+  }
+
+  async function handleImage(e, key) {
+    const file = e.target.files?.[0];
+
+    if (!file) return;
+
+    setUploading(true);
+
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        body: fd,
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Upload fail");
+      }
+
+      setField(key, data.url);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleSave(e) {
+    e.preventDefault();
+
+    setSaving(true);
+    setError("");
+
+    const body = {
+      name: form.name.trim(),
+      slug:
+        editing === "new"
+          ? slugify(`${form.gender}-${form.name}`)
+          : editing.slug,
+      gender: form.gender,
+      category: form.category.trim() || form.gender,
+      collection: form.collection.trim() || `/${form.gender}`,
+      price: Number(form.price),
+      mrp: Number(form.mrp),
+      sizes: form.sizes
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      description: form.description,
+      image: form.image,
+      hoverImage: form.hoverImage || null,
+      active: form.active,
+    };
+
+    try {
+      const url =
+        editing === "new" ? "/api/products" : `/api/products/${editing._id}`;
+
+      const method = editing === "new" ? "POST" : "PATCH";
+
+      const res = await fetch(url, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(body),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || "Save nahi ho saka");
+      }
+
+      await loadProducts();
+      closeForm();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleDelete(p) {
+    if (!confirm(`"${p.name}" ko delete karna hai?`)) return;
+
+    try {
+      const res = await fetch(`/api/products/${p._id}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        throw new Error("Delete nahi ho saka");
+      }
+
+      await loadProducts();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/admin/logout", {
+      method: "POST",
+    });
+
+    router.push("/admin/login");
+  }
+
+  const navItems = [
+    { name: "Dashboard", icon: LayoutDashboard },
+    { name: "Products", icon: Package },
+    { name: "Orders", icon: ShoppingBag },
+    { name: "Customers", icon: Users },
+    { name: "Categories", icon: Layers },
+    { name: "Settings", icon: Settings },
+  ];
+
+  async function updateOrderStatus(orderId, status) {
+    try {
+      setOrdersError("");
+
+      const res = await fetch("/api/orders", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ orderId, status }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.message || "Status update failed");
+      }
+
+      setOrders((prevOrders) =>
+        prevOrders.map((order) =>
+          order._id === orderId
+            ? { ...order, status: data.order.status }
+            : order,
+        ),
+      );
+    } catch (error) {
+      console.error(error);
+      setOrdersError(error.message);
+    }
+  }
+
+  const filteredOrders = orders.filter((order) => {
+    const search = orderSearch.toLowerCase().trim();
+
+    const customerName =
+      `${order.customer?.firstName || ""} ${order.customer?.lastName || ""}`.toLowerCase();
+
+    const matchesSearch =
+      order.orderNumber?.toLowerCase().includes(search) ||
+      customerName.includes(search) ||
+      order.customer?.email?.toLowerCase().includes(search);
+
+    const matchesStatus =
+      orderStatusFilter === "All" || order.status === orderStatusFilter;
+
+    const orderDate = new Date(order.createdAt);
+
+    const formattedDate = [
+      orderDate.getFullYear(),
+      String(orderDate.getMonth() + 1).padStart(2, "0"),
+      String(orderDate.getDate()).padStart(2, "0"),
+    ].join("-");
+
+    const matchesDate = !orderDateFilter || formattedDate === orderDateFilter;
+
+    return matchesSearch && matchesStatus && matchesDate;
+  });
+
+  const totalSales = filteredOrders
+    .filter((order) => order.status !== "Cancelled")
+    .reduce((total, order) => total + Number(order.total || 0), 0);
+
   return (
-    <div className="min-h-screen bg-zinc-50 flex">
-      {/* Desktop sidebar */}
-      <Sidebar />
+    <div className="min-h-screen bg-[#f7f6f4] text-[#292321]">
+      {/* Mobile Header */}
+      <div className="flex items-center justify-between bg-[#292321] p-4 text-white lg:hidden">
+        <h1 className="text-xl font-bold tracking-[4px]">ZAROON</h1>
 
-      {/* Mobile sidebar overlay */}
-      {sidebarOpen && (
-        <>
-          <div
-            className="fixed inset-0 bg-black/50 z-40 lg:hidden"
-            onClick={() => setSidebarOpen(false)}
-            aria-hidden="true"
-          />
-          <Sidebar mobile />
-        </>
-      )}
+        <button onClick={() => setSidebarOpen(!sidebarOpen)}>
+          <Menu size={24} />
+        </button>
+      </div>
 
-      {/* Main content */}
-      <div className="flex-1 flex flex-col lg:ml-60 min-h-screen">
-        {/* Top bar */}
-        <header className="sticky top-0 z-20 bg-white border-b border-zinc-100 shadow-sm">
-          <div className="flex items-center gap-3 px-4 sm:px-6 h-14">
-            {/* Hamburger (mobile) */}
+      <div className="flex min-h-screen">
+        {/* Sidebar */}
+        <aside
+          className={`fixed inset-y-0 left-0 z-40 w-64 bg-[#292321] text-white transition-transform duration-300 lg:static lg:translate-x-0 ${
+            sidebarOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
+          <div className="flex h-24 items-center justify-center border-b border-white/10">
+            <h1 className="text-3xl font-bold tracking-[6px]">ZAROON</h1>
+          </div>
+
+          <div className="px-5 py-7">
+            <p className="mb-4 text-xs uppercase tracking-[3px] text-white/40">
+              Main Menu
+            </p>
+
+            <nav className="space-y-2">
+              {navItems.map((item) => {
+                const Icon = item.icon;
+
+                return (
+                  <button
+                    key={item.name}
+                    onClick={() => {
+                      setActiveTab(item.name);
+                      setSidebarOpen(false);
+                    }}
+                    className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition ${
+                      activeTab === item.name
+                        ? "bg-[#a58b70] text-white"
+                        : "text-white/65 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <Icon size={18} />
+                    {item.name}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="absolute bottom-0 w-full border-t border-white/10 p-5">
             <button
-              onClick={() => setSidebarOpen(true)}
-              className="lg:hidden text-zinc-500 hover:text-[#2b2320] transition-colors"
-              aria-label="Open sidebar"
+              onClick={handleLogout}
+              className="flex w-full items-center gap-3 text-sm text-white/70 hover:text-white"
             >
-              <Menu size={22} />
+              <LogOut size={18} />
+              Logout
             </button>
+          </div>
+        </aside>
 
-            {/* Section title */}
-            <span className="text-xs font-bold uppercase tracking-widest text-[#2b2320] hidden sm:block capitalize">
-              {activeSection}
-            </span>
+        {/* Mobile overlay */}
+        {sidebarOpen && (
+          <button
+            aria-label="Close sidebar"
+            onClick={() => setSidebarOpen(false)}
+            className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          />
+        )}
 
-            {/* Search */}
-            <div className="flex-1 max-w-xs ml-auto sm:ml-4">
-              <div className="relative">
-                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400" />
-                <input
-                  type="text"
-                  placeholder="Search…"
-                  className="w-full pl-8 pr-3 py-2 text-xs bg-zinc-100 rounded-lg border-0 outline-none focus:ring-1 focus:ring-amber-300 placeholder:text-zinc-400"
-                />
+        {/* Main Content */}
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-10">
+          {/* Top Header */}
+          <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-xs uppercase tracking-[3px] text-[#a58b70]">
+                ZAROON STORE
+              </p>
+
+              <h2 className="mt-2 text-2xl font-semibold sm:text-3xl">
+                {activeTab}
+              </h2>
+
+              <p className="mt-1 text-sm text-zinc-500">
+                Welcome to your store management panel.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="hidden text-right sm:block">
+                <p className="text-sm font-semibold">Administrator</p>
+                <p className="text-xs text-zinc-500">Store Manager</p>
+              </div>
+
+              <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#292321] text-sm font-bold text-white">
+                Z
               </div>
             </div>
+          </header>
+          {error && !editing && (
+            <p className="mb-5 rounded-lg bg-red-50 p-3 text-sm text-red-600">
+              {error}
+            </p>
+          )}
+          {/* Dashboard */}
+          {activeTab === "Dashboard" && (
+            <>
+              <div className="mb-8 grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                <StatCard
+                  title="Total Products"
+                  value={loading ? "..." : products.length}
+                  icon={Package}
+                  note="Products in store"
+                />
 
-            {/* Bell */}
-            <button className="relative text-zinc-500 hover:text-[#2b2320] transition-colors">
-              <Bell size={18} />
-              <span className="absolute -top-0.5 -right-0.5 w-2 h-2 bg-amber-400 rounded-full" />
-            </button>
+                <StatCard
+                  title="Active Products"
+                  value={loading ? "..." : activeProducts.length}
+                  icon={CheckCircle}
+                  note="Visible on website"
+                />
 
-            {/* Avatar */}
-            <div className="w-8 h-8 rounded-full bg-[#2b2320] flex items-center justify-center text-white font-bold text-xs shrink-0">
-              A
+                <StatCard
+                  title="Inactive Products"
+                  value={loading ? "..." : inactiveProducts.length}
+                  icon={Eye}
+                  note="Hidden products"
+                />
+
+                <StatCard
+                  title="Categories"
+                  value={loading ? "..." : categories}
+                  icon={Layers}
+                  note="Product categories"
+                />
+              </div>
+
+              <div className="mb-8 grid grid-cols-1 gap-6 xl:grid-cols-3">
+                <div className="bg-[#292321] p-7 text-white xl:col-span-2">
+                  <p className="text-xs uppercase tracking-[3px] text-[#c7aa8b]">
+                    Store Overview
+                  </p>
+
+                  <h3 className="mt-4 text-2xl font-semibold">
+                    Manage your ZAROON store
+                  </h3>
+
+                  <p className="mt-3 max-w-lg text-sm leading-7 text-white/60">
+                    Manage your products, update prices, upload images and
+                    control which products appear on your website.
+                  </p>
+
+                  <button
+                    onClick={() => setActiveTab("Products")}
+                    className="mt-6 bg-[#a58b70] px-6 py-3 text-sm text-white transition hover:bg-[#8e745b]"
+                  >
+                    Manage Products
+                  </button>
+                </div>
+
+                <div className="border border-zinc-200 bg-white p-7">
+                  <TrendingUp className="text-[#a58b70]" size={28} />
+
+                  <h3 className="mt-5 text-lg font-semibold">Quick Actions</h3>
+
+                  <button
+                    onClick={openNew}
+                    className="mt-5 flex w-full items-center justify-center gap-2 bg-[#292321] px-4 py-3 text-sm text-white hover:bg-[#443833]"
+                  >
+                    <Plus size={17} />
+                    Add New Product
+                  </button>
+
+                  <button
+                    onClick={() => setActiveTab("Products")}
+                    className="mt-3 flex w-full items-center justify-center gap-2 border border-zinc-300 px-4 py-3 text-sm hover:bg-zinc-50"
+                  >
+                    <Package size={17} />
+                    View Products
+                  </button>
+                </div>
+              </div>
+
+              <div className="border border-zinc-200 bg-white p-6">
+                <div className="mb-5 flex items-center justify-between">
+                  <h3 className="font-semibold">Recent Products</h3>
+
+                  <button
+                    onClick={() => setActiveTab("Products")}
+                    className="text-sm text-[#9a7859] hover:underline"
+                  >
+                    View All
+                  </button>
+                </div>
+
+                {loading ? (
+                  <p className="text-sm text-zinc-500">Loading products...</p>
+                ) : products.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-zinc-500">
+                    No products found.
+                  </p>
+                ) : (
+                  <div className="divide-y">
+                    {products.slice(0, 5).map((p) => (
+                      <div
+                        key={p._id}
+                        className="flex items-center justify-between gap-3 py-3"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          {p.image && (
+                            <img
+                              src={p.image}
+                              alt={p.name}
+                              className="h-12 w-12 object-cover"
+                            />
+                          )}
+
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium">
+                              {p.name}
+                            </p>
+                            <p className="text-xs capitalize text-zinc-500">
+                              {p.gender}
+                            </p>
+                          </div>
+                        </div>
+
+                        <p className="whitespace-nowrap text-sm font-semibold">
+                          Rs. {p.price}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </>
+          )}
+          {/* Products */}
+          {activeTab === "Products" && (
+            <>
+              <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h3 className="text-lg font-semibold">All Products</h3>
+                  <p className="text-sm text-zinc-500">
+                    Manage your store inventory.
+                  </p>
+                </div>
+
+                <button
+                  onClick={openNew}
+                  className="flex items-center gap-2 bg-[#292321] px-5 py-3 text-sm text-white hover:bg-[#443833]"
+                >
+                  <Plus size={17} />
+                  Add Product
+                </button>
+              </div>
+
+              <div className="mb-5 flex items-center gap-3 border border-zinc-200 bg-white px-4 py-3">
+                <Search size={18} className="text-zinc-400" />
+
+                <input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search products..."
+                  className="w-full text-sm outline-none"
+                />
+                <input
+                  type="date"
+                  value={orderDateFilter}
+                  onChange={(e) => setOrderDateFilter(e.target.value)}
+                  className="border border-zinc-300 bg-white px-4 py-3 text-sm outline-none"
+                />
+              </div>
+
+              {/* Orders Summary */}
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="border border-zinc-200 bg-white p-5">
+                  <p className="text-sm text-zinc-500">Matching Orders</p>
+                  <h3 className="mt-2 text-2xl font-bold">
+                    {filteredOrders.length}
+                  </h3>
+                </div>
+
+                <div className="border border-zinc-200 bg-white p-5">
+                  <p className="text-sm text-zinc-500">Total Sales</p>
+                  <h3 className="mt-2 text-2xl font-bold">
+                    Rs. {totalSales.toLocaleString("en-PK")}
+                  </h3>
+                  <p className="mt-1 text-xs text-zinc-400">
+                    Excluding cancelled orders
+                  </p>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto border border-zinc-200 bg-white">
+                {loading ? (
+                  <p className="p-8 text-center text-zinc-500">
+                    Loading products...
+                  </p>
+                ) : (
+                  <table className="w-full min-w-[700px] text-left text-sm">
+                    <thead className="border-b bg-[#f8f7f5] text-xs uppercase tracking-wider text-zinc-500">
+                      <tr>
+                        <th className="px-5 py-4">Product</th>
+                        <th className="px-5 py-4">Category</th>
+                        <th className="px-5 py-4">Price</th>
+                        <th className="px-5 py-4">Status</th>
+                        <th className="px-5 py-4">Actions</th>
+                      </tr>
+                    </thead>
+
+                    <tbody>
+                      {filteredProducts.map((p) => (
+                        <tr
+                          key={p._id}
+                          className="border-b last:border-0 hover:bg-zinc-50"
+                        >
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-3">
+                              {p.image && (
+                                <img
+                                  src={p.image}
+                                  alt={p.name}
+                                  className="h-14 w-12 object-cover"
+                                />
+                              )}
+
+                              <div>
+                                <p className="font-medium">{p.name}</p>
+                                <p className="text-xs capitalize text-zinc-500">
+                                  {p.gender}
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="px-5 py-4">{p.category}</td>
+
+                          <td className="px-5 py-4 font-medium">
+                            Rs. {p.price}
+                          </td>
+
+                          <td className="px-5 py-4">
+                            <span
+                              className={`rounded-full px-3 py-1 text-xs ${
+                                p.active !== false
+                                  ? "bg-green-50 text-green-700"
+                                  : "bg-zinc-100 text-zinc-500"
+                              }`}
+                            >
+                              {p.active !== false ? "Active" : "Inactive"}
+                            </span>
+                          </td>
+
+                          <td className="px-5 py-4">
+                            <div className="flex items-center gap-2">
+                              <button
+                                onClick={() => openEdit(p)}
+                                className="border p-2 hover:bg-zinc-100"
+                                aria-label="Edit product"
+                              >
+                                <Edit size={15} />
+                              </button>
+
+                              <button
+                                onClick={() => handleDelete(p)}
+                                className="border border-red-200 p-2 text-red-600 hover:bg-red-50"
+                                aria-label="Delete product"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+
+                {!loading && filteredProducts.length === 0 && (
+                  <p className="p-8 text-center text-sm text-zinc-500">
+                    No products found.
+                  </p>
+                )}
+              </div>
+            </>
+          )}
+          JSX
+          {/* Orders */}
+          {activeTab === "Orders" && (
+            <div className="space-y-6">
+              {/* Header */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-lg font-semibold">All Orders</h3>
+                  <p className="text-sm text-zinc-500">
+                    Manage customer orders.
+                  </p>
+                </div>
+
+                <button
+                  onClick={loadOrders}
+                  className="bg-[#292321] px-5 py-3 text-sm text-white hover:bg-[#443833]"
+                >
+                  Refresh Orders
+                </button>
+              </div>
+
+              {/* Search and Filter */}
+              <div className="flex flex-col gap-3 sm:flex-row">
+                <input
+                  type="text"
+                  placeholder="Search order number, name or email..."
+                  value={orderSearch}
+                  onChange={(e) => setOrderSearch(e.target.value)}
+                  className="w-full border border-zinc-300 bg-white px-4 py-3 text-sm outline-none focus:border-[#a58b70]"
+                />
+
+                <div className="relative">
+                  <input
+                    type="date"
+                    value={orderDateFilter}
+                    onChange={(e) => setOrderDateFilter(e.target.value)}
+                    className="w-full min-w-[160px] cursor-pointer border border-zinc-300 bg-white px-4 py-3 text-sm outline-none focus:border-[#a58b70]"
+                  />
+                </div>
+
+                <select
+                  value={orderStatusFilter}
+                  onChange={(e) => setOrderStatusFilter(e.target.value)}
+                  className="border border-zinc-300 bg-white px-4 py-3 text-sm outline-none"
+                >
+                  <option value="All">All Status</option>
+                  <option value="Pending">Pending</option>
+                  <option value="Processing">Processing</option>
+                  <option value="Shipped">Shipped</option>
+                  <option value="Delivered">Delivered</option>
+                  <option value="Cancelled">Cancelled</option>
+                </select>
+              </div>
+
+              {/* Error */}
+              {ordersError && (
+                <p className="bg-red-50 p-4 text-sm text-red-600">
+                  {ordersError}
+                </p>
+              )}
+
+              {/* Loading */}
+              {ordersLoading ? (
+                <div className="bg-white p-10 text-center">
+                  Loading orders...
+                </div>
+              ) : orders.length === 0 ? (
+                <div className="border border-zinc-200 bg-white p-10 text-center">
+                  <ShoppingBag size={40} className="mx-auto text-[#a58b70]" />
+                  <h3 className="mt-4 font-semibold">No Orders Found</h3>
+                  <p className="mt-2 text-sm text-zinc-500">
+                    Customer orders will appear here.
+                  </p>
+                </div>
+              ) : filteredOrders.length === 0 ? (
+                <div className="border border-zinc-200 bg-white p-10 text-center">
+                  <ShoppingBag size={40} className="mx-auto text-[#a58b70]" />
+                  <h3 className="mt-4 font-semibold">No Matching Orders</h3>
+                  <p className="mt-2 text-sm text-zinc-500">
+                    Try another search or status filter.
+                  </p>
+                  <button
+                    onClick={() => {
+                      setOrderSearch("");
+                      setOrderDateFilter("");
+                      setOrderStatusFilter("All");
+                    }}
+                    className="mt-4 bg-[#292321] px-5 py-2 text-sm text-white"
+                  >
+                    Clear Filters
+                  </button>
+                </div>
+              ) : (
+                <div className="space-y-5">
+                  <p className="text-sm text-zinc-500">
+                    Showing {filteredOrders.length} of {orders.length} orders
+                  </p>
+
+                  {filteredOrders.map((order) => (
+                    <div
+                      key={order._id}
+                      className="border border-zinc-200 bg-white p-5 sm:p-6"
+                    >
+                      {/* Order Header */}
+                      <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-4">
+                        <div>
+                          <h3 className="font-semibold">{order.orderNumber}</h3>
+                          <p className="mt-1 text-xs text-zinc-500">
+                            {new Date(order.createdAt).toLocaleString()}
+                          </p>
+                        </div>
+
+                        {/* Status Update */}
+                        <select
+                          value={order.status || "Pending"}
+                          onChange={(e) =>
+                            updateOrderStatus(order._id, e.target.value)
+                          }
+                          className="border border-zinc-300 bg-[#f3eee8] px-3 py-2 text-xs font-medium outline-none"
+                        >
+                          <option value="Pending">Pending</option>
+                          <option value="Processing">Processing</option>
+                          <option value="Shipped">Shipped</option>
+                          <option value="Delivered">Delivered</option>
+                          <option value="Cancelled">Cancelled</option>
+                        </select>
+                      </div>
+
+                      {/* Customer and Address */}
+                      <div className="grid grid-cols-1 gap-5 py-5 sm:grid-cols-2">
+                        <div>
+                          <p className="mb-2 text-xs uppercase tracking-wider text-[#a58b70]">
+                            Customer Details
+                          </p>
+
+                          <p className="text-sm font-semibold">
+                            {order.customer?.firstName}{" "}
+                            {order.customer?.lastName}
+                          </p>
+
+                          <p className="mt-1 text-sm text-zinc-500">
+                            {order.customer?.email}
+                          </p>
+
+                          <p className="mt-1 text-sm text-zinc-500">
+                            {order.customer?.phone}
+                          </p>
+                        </div>
+
+                        <div>
+                          <p className="mb-2 text-xs uppercase tracking-wider text-[#a58b70]">
+                            Shipping Address
+                          </p>
+
+                          <p className="text-sm">
+                            {order.shippingAddress?.address}
+                          </p>
+
+                          <p className="mt-1 text-sm text-zinc-500">
+                            {order.shippingAddress?.city},{" "}
+                            {order.shippingAddress?.country}
+                          </p>
+                        </div>
+                      </div>
+
+                      {/* Products */}
+                      <div className="border-t py-4">
+                        <p className="mb-3 text-xs uppercase tracking-wider text-[#a58b70]">
+                          Ordered Products
+                        </p>
+
+                        {order.items?.map((item, index) => (
+                          <div
+                            key={index}
+                            className="flex items-center justify-between gap-3 border-b py-3 last:border-0"
+                          >
+                            <div className="flex min-w-0 items-center gap-3">
+                              {item.image && (
+                                <img
+                                  src={item.image}
+                                  alt={item.name}
+                                  className="h-14 w-12 object-cover"
+                                />
+                              )}
+
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium">
+                                  {item.name}
+                                </p>
+                                <p className="text-xs text-zinc-500">
+                                  Size: {item.size || "N/A"} | Qty: {item.qty}
+                                </p>
+                              </div>
+                            </div>
+
+                            <p className="whitespace-nowrap text-sm font-semibold">
+                              Rs. {item.price * item.qty}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Payment and Total */}
+                      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+                        <div>
+                          <p className="text-xs text-zinc-500">
+                            Payment: {order.paymentMethod}
+                          </p>
+                          <p className="mt-1 text-xs text-zinc-500">
+                            Shipping: Rs. {order.shippingCost}
+                          </p>
+                        </div>
+
+                        <p className="text-lg font-bold">
+                          Total: Rs. {order.total}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-          </div>
-        </header>
-
-        {/* Page body */}
-        <main className="flex-1 px-4 sm:px-6 py-6">
-          {renderSection()}
+          )}
         </main>
       </div>
+
+      {/* Add / Edit Modal */}
+      {editing && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <form
+            onSubmit={handleSave}
+            className="max-h-[92vh] w-full max-w-2xl space-y-5 overflow-y-auto bg-white p-5 shadow-2xl sm:p-7"
+          >
+            <div className="flex items-center justify-between border-b pb-4">
+              <div>
+                <p className="text-xs uppercase tracking-[3px] text-[#a58b70]">
+                  ZAROON STORE
+                </p>
+
+                <h2 className="mt-1 text-xl font-semibold">
+                  {editing === "new" ? "Add New Product" : "Edit Product"}
+                </h2>
+              </div>
+
+              <button type="button" onClick={closeForm} aria-label="Close">
+                <X size={22} />
+              </button>
+            </div>
+
+            {error && <p className="text-sm text-red-600">{error}</p>}
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <input
+                className="border px-3 py-3 text-sm outline-none focus:border-[#a58b70]"
+                placeholder="Product Name"
+                value={form.name}
+                onChange={(e) => setField("name", e.target.value)}
+                required
+              />
+
+              <select
+                className="border px-3 py-3 text-sm"
+                value={form.gender}
+                onChange={(e) => setField("gender", e.target.value)}
+              >
+                {GENDERS.map((g) => (
+                  <option key={g.value} value={g.value}>
+                    {g.label}
+                  </option>
+                ))}
+              </select>
+
+              <input
+                className="border px-3 py-3 text-sm"
+                placeholder="Category"
+                value={form.category}
+                onChange={(e) => setField("category", e.target.value)}
+              />
+
+              <input
+                className="border px-3 py-3 text-sm"
+                placeholder="Collection path"
+                value={form.collection}
+                onChange={(e) => setField("collection", e.target.value)}
+              />
+
+              <input
+                className="border px-3 py-3 text-sm"
+                type="number"
+                placeholder="Price"
+                value={form.price}
+                onChange={(e) => setField("price", e.target.value)}
+                required
+              />
+
+              <input
+                className="border px-3 py-3 text-sm"
+                type="number"
+                placeholder="MRP"
+                value={form.mrp}
+                onChange={(e) => setField("mrp", e.target.value)}
+                required
+              />
+
+              <input
+                className="border px-3 py-3 text-sm sm:col-span-2"
+                placeholder="Sizes (S,M,L,XL)"
+                value={form.sizes}
+                onChange={(e) => setField("sizes", e.target.value)}
+              />
+
+              <textarea
+                className="border px-3 py-3 text-sm sm:col-span-2"
+                rows={3}
+                placeholder="Product Description"
+                value={form.description}
+                onChange={(e) => setField("description", e.target.value)}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+              <ImageField
+                label="Main Image"
+                value={form.image}
+                onPick={(e) => handleImage(e, "image")}
+                onUrl={(v) => setField("image", v)}
+              />
+
+              <ImageField
+                label="Hover Image (Optional)"
+                value={form.hoverImage}
+                onPick={(e) => handleImage(e, "hoverImage")}
+                onUrl={(v) => setField("hoverImage", v)}
+              />
+            </div>
+
+            {uploading && (
+              <p className="text-sm text-zinc-500">Image uploading...</p>
+            )}
+
+            <label className="flex items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={form.active}
+                onChange={(e) => setField("active", e.target.checked)}
+              />
+              Active on website
+            </label>
+
+            <div className="flex justify-end gap-3 border-t pt-5">
+              <button
+                type="button"
+                onClick={closeForm}
+                className="border px-5 py-3 text-sm"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="submit"
+                disabled={saving || uploading}
+                className="bg-[#292321] px-6 py-3 text-sm text-white disabled:opacity-50"
+              >
+                {saving
+                  ? "Saving..."
+                  : editing === "new"
+                    ? "Add Product"
+                    : "Update Product"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
+}
+
+function StatCard({ title, value, icon: Icon, note }) {
+  return (
+    <div className="border border-zinc-200 bg-white p-6 transition hover:-translate-y-1 hover:shadow-md">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-zinc-500">{title}</p>
+
+        <div className="bg-[#f3eee9] p-3 text-[#92775e]">
+          <Icon size={21} />
+        </div>
+      </div>
+
+      <h3 className="mt-5 text-3xl font-semibold">{value}</h3>
+
+      <p className="mt-2 text-xs text-zinc-400">{note}</p>
+    </div>
+  );
+}
+
+function ImageField({ label, value, onPick, onUrl }) {
+  return (
+    <div className="space-y-3">
+      <p className="text-sm font-medium">{label}</p>
+
+      {value && (
+        <img src={value} alt="" className="h-28 w-28 border object-cover" />
+      )}
+
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={onPick}
+        className="w-full text-xs"
+      />
+
+      <input
+        className="w-full border px-3 py-2 text-xs"
+        placeholder="Or enter image path"
+        value={value}
+        onChange={(e) => onUrl(e.target.value)}
+      />
+    </div>
+  );
+}
+
+function slugify(text) {
+  return text
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
 }
