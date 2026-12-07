@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
@@ -9,57 +9,56 @@ import { ShoppingBag } from "lucide-react";
 
 gsap.registerPlugin(useGSAP);
 
-const juniorsProducts = [
-  { id: 1, name: "Boys Waffle‑knit Sweater", price: 1999, mrp: 4000, image: "/juniorr.webp" },
-  { id: 2, name: "Children’s quilted zip-front jacket", price: 1499, mrp: 3000, image: "juniorr1.webp", hoverImage: "/junnior-1.webp" },
-  { id: 3, name: "Boys Winter Tracksuit 2 Pocket", price: 1499, mrp: 3000, image: "/junior--5.webp", hoverImage: "/junior-5.webp" },
-  { id: 4, name: "Boys Sweatshirt Half Zip", price: 2499, mrp: 5000, image: "/junior-3.jpg" },
-  { id: 5, name: "Girls Winter Tracksuit", price: 1299, mrp: 2600, image: "/junior-4.jpg", hoverImage: "/junior--4.jpg" },
-  { id: 6, name: "Girls Winter Tracksuit “MINNIE”", price: 1699, mrp: 3400, image: "/junior-5.jpg", hoverImage: "/junior--4.jpg" },
-  { id: 7, name: "Boys Winter Tracksuit", price: 799, mrp: 1600, image:"/junior-6.jpg", hoverImage: "/junior--4.jpg" },
-  { id: 8, name: "*GIRLS WIDE LEG PANTS*", price: 1399, mrp: 2800, image: "/junior-7.jpg" },
-  { id: 9, name: "*GIRLS WIDE LEG PANTS*", price: 1899, mrp: 3800, image: "/junior-8.jpg", },
-  { id: 10, name: "Boys Co-Ord Set", price: 1599, mrp: 3200, image: "/junior-9.jpg" },
-  { id: 11, name: "Boys Co-Ord Set", price: 1199, mrp: 2400, image: "/junior-10.jpg" },
-  { id: 12, name: "Boys \"BEN 10\" Tracksuit", price: 2999, mrp: 5800, image: "/junior-11.jpg", hoverImage: "/junior--4.jpg" },
-];
+const getDiscount = (price, mrp) => {
+  if (!mrp || mrp <= price) return 0;
+  return Math.round((1 - price / mrp) * 100);
+};
 
-const slugify = (text) =>
-  text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-
-const getDiscount = (price, mrp) => Math.round((1 - price / mrp) * 100);
-const formatPrice = (n) => `Rs.${n.toLocaleString("en-PK")}`;
+const formatPrice = (n) => `Rs.${Number(n || 0).toLocaleString("en-PK")}`;
 
 function ProductCard({ product }) {
   const discount = getDiscount(product.price, product.mrp);
-  const href = `/products/juniors-${slugify(product.name)}-${product.id}`;
+  const href = `/products/${product.slug}`;
+
+  const image = product.image?.startsWith("/")
+    ? product.image
+    : `/${product.image}`;
+
+  const hoverImage = product.hoverImage
+    ? product.hoverImage.startsWith("/")
+      ? product.hoverImage
+      : `/${product.hoverImage}`
+    : null;
 
   return (
     <div className="product-card group relative flex flex-col border border-transparent p-2 transition-all duration-300 hover:border-black/20">
       <div className="relative aspect-3/4 overflow-hidden bg-neutral-100">
-        <Link href={href} aria-label={product.name} className="absolute inset-0 z-5" />
+        <Link
+          href={href}
+          aria-label={product.name}
+          className="absolute inset-0 z-5"
+        />
 
-        <span className="pointer-events-none absolute left-3 top-3 z-10 bg-black px-3 py-1 text-xs font-medium text-white">
-          {discount}% OFF
-        </span>
+        {discount > 0 && (
+          <span className="pointer-events-none absolute left-3 top-3 z-10 bg-black px-3 py-1 text-xs font-medium text-white">
+            {discount}% OFF
+          </span>
+        )}
 
         <Image
-          src={product.image}
+          src={image}
           alt={product.name}
           fill
           sizes="(max-width: 768px) 50vw, 25vw"
           className={`pointer-events-none object-cover transition-all duration-500 group-hover:scale-105 ${
-            product.hoverImage ? "group-hover:opacity-0" : ""
+            hoverImage ? "group-hover:opacity-0" : ""
           }`}
         />
 
-        {product.hoverImage && (
+        {hoverImage && (
           <Image
-            src={product.hoverImage}
-            alt={product.name}
+            src={hoverImage}
+            alt={`${product.name} alternate view`}
             fill
             sizes="(max-width: 768px) 50vw, 25vw"
             className="pointer-events-none object-cover opacity-0 transition-all duration-500 group-hover:scale-105 group-hover:opacity-100"
@@ -76,7 +75,10 @@ function ProductCard({ product }) {
       </div>
 
       <Link href={href} className="mt-4 block text-center">
-        <h3 className="text-sm text-neutral-800 hover:underline">{product.name}</h3>
+        <h3 className="text-sm text-neutral-800 hover:underline">
+          {product.name}
+        </h3>
+
         <p className="mt-1 text-sm font-semibold text-black">
           {formatPrice(product.price)}{" "}
           <span className="font-normal text-neutral-400 line-through">
@@ -90,17 +92,57 @@ function ProductCard({ product }) {
 
 export default function JuniorsPage() {
   const [sort, setSort] = useState("default");
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const container = useRef(null);
 
+  useEffect(() => {
+    async function loadProducts() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const res = await fetch(
+          "/api/products?gender=juniors&active=true&limit=200",
+          { cache: "no-store" }
+        );
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.message || "Products load nahi hue");
+        }
+
+        setProducts(data.products || []);
+      } catch (err) {
+        setError(err.message || "Products load nahi hue");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadProducts();
+  }, []);
+
   const sorted = useMemo(() => {
-    const list = [...juniorsProducts];
-    if (sort === "low") list.sort((a, b) => a.price - b.price);
-    if (sort === "high") list.sort((a, b) => b.price - a.price);
+    const list = [...products];
+
+    if (sort === "low") {
+      list.sort((a, b) => a.price - b.price);
+    }
+
+    if (sort === "high") {
+      list.sort((a, b) => b.price - a.price);
+    }
+
     return list;
-  }, [sort]);
+  }, [products, sort]);
 
   useGSAP(
     () => {
+      if (loading || error || sorted.length === 0) return;
+
       gsap.fromTo(
         ".product-card",
         { opacity: 0, y: 40 },
@@ -114,16 +156,16 @@ export default function JuniorsPage() {
         }
       );
     },
-    { scope: container, dependencies: [sort] }
+    { scope: container, dependencies: [sort, loading, error, sorted.length] }
   );
 
   return (
     <div ref={container} className="min-h-screen bg-white text-neutral-900">
-      
-
       <section className="mx-auto max-w-7xl px-6 py-10">
         <div className="mb-8 flex items-center justify-between text-sm">
-          <span className="text-neutral-600">{sorted.length} items</span>
+          <span className="text-neutral-600">
+            {loading ? "Loading products..." : `${sorted.length} items`}
+          </span>
 
           <select
             value={sort}
@@ -136,11 +178,34 @@ export default function JuniorsPage() {
           </select>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4">
-          {sorted.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        {loading && (
+          <p className="py-12 text-center text-sm text-neutral-500">
+            Loading Juniors products...
+          </p>
+        )}
+
+        {!loading && error && (
+          <p className="py-12 text-center text-sm text-red-600">
+            {error}
+          </p>
+        )}
+
+        {!loading && !error && sorted.length === 0 && (
+          <p className="py-12 text-center text-sm text-neutral-500">
+            No Juniors products found.
+          </p>
+        )}
+
+        {!loading && !error && sorted.length > 0 && (
+          <div className="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4">
+            {sorted.map((product) => (
+              <ProductCard
+                key={product.slug}
+                product={product}
+              />
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

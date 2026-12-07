@@ -55,8 +55,8 @@ export async function requireAdmin(request) {
   const token = request.cookies.get(COOKIE_NAME)?.value;
   if (!token) return false;
   try {
-    await verifyToken(token);
-    return true;
+    const payload = await verifyToken(token);
+    return payload?.role === "admin";
   } catch {
     return false;
   }

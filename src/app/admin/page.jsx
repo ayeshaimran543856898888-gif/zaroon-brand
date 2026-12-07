@@ -46,7 +46,14 @@ export default function AdminPage() {
 
   const [products, setProducts] = useState([]);
   const [orders, setOrders] = useState([]);
+  const [customers, setCustomers] = useState([]);
+  const [customersLoading, setCustomersLoading] = useState(false);
+  const [customersError, setCustomersError] = useState("");
   const [orderSearch, setOrderSearch] = useState("");
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [showCategoryForm, setShowCategoryForm] = useState(false);
+  const [categoryName, setCategoryName] = useState("");
+  const [categoryRecords, setCategoryRecords] = useState([]);
   const [orderStatusFilter, setOrderStatusFilter] = useState("ALL");
   const [ordersLoading, setOrdersLoading] = useState(false);
   const [ordersError, setOrdersError] = useState("");
@@ -107,10 +114,94 @@ export default function AdminPage() {
       setOrdersLoading(false);
     }
   }
+  async function loadCustomers() {
+    setCustomersLoading(true);
+    setCustomersError("");
+
+    try {
+      const res = await fetch("/api/customers", {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.message || "Customers load nahi hue");
+      }
+
+      setCustomers(data.customers || []);
+    } catch (err) {
+      setCustomersError(err.message);
+    } finally {
+      setCustomersLoading(false);
+    }
+  }
+
+  async function loadCategoryRecords() {
+    try {
+      const res = await fetch("/api/categories", {
+        method: "GET",
+        cache: "no-store",
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.message || "Categories load nahi hui");
+      }
+
+      setCategoryRecords(data.categories || []);
+    } catch (err) {
+      console.error("Load Categories Error:", err);
+    }
+  }
+
+  async function handleCreateCategory() {
+    if (!categoryName.trim()) {
+      alert("Category name enter karo");
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/categories", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ name: categoryName }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        alert(data.message || "Category save nahi hui");
+        return;
+      }
+
+      setCategoryRecords((prev) => [data.category, ...prev]);
+      setCategoryName("");
+      setShowCategoryForm(false);
+    } catch (error) {
+      alert("Category save nahi hui. Dobara try karo.");
+    }
+  }
 
   useEffect(() => {
     loadProducts();
   }, []);
+
+  useEffect(() => {
+    if (activeTab === "Customers") {
+      loadCustomers();
+    }
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (activeTab === "Categories") {
+      loadCategoryRecords();
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     if (activeTab === "Orders") {
@@ -264,13 +355,17 @@ export default function AdminPage() {
   }
 
   async function handleLogout() {
-    await fetch("/api/admin/logout", {
-      method: "POST",
-    });
-
-    router.push("/admin/login");
+    try {
+      await fetch("/api/admin/logout", {
+        method: "POST",
+      });
+    } catch (error) {
+      console.error("Logout error:", error);
+    } finally {
+      router.push("/admin/login");
+      router.refresh();
+    }
   }
-
   const navItems = [
     { name: "Dashboard", icon: LayoutDashboard },
     { name: "Products", icon: Package },
@@ -311,6 +406,41 @@ export default function AdminPage() {
     }
   }
 
+  const updatePaymentStatus = async (orderId, paymentStatus) => {
+    try {
+      setOrdersError("");
+
+      const res = await fetch("/api/orders", {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ orderId, paymentStatus }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.message || "Payment update failed");
+      }
+
+      setOrders((prevOrders) =>
+        prevOrders.map((order) =>
+          order._id === orderId
+            ? {
+                ...order,
+                paymentStatus: data.order.paymentStatus,
+                status: data.order.status,
+              }
+            : order,
+        ),
+      );
+    } catch (error) {
+      console.error(error);
+      setOrdersError(error.message || "Payment update failed");
+    }
+  };
+
   const filteredOrders = orders.filter((order) => {
     const search = orderSearch.toLowerCase().trim();
 
@@ -341,7 +471,14 @@ export default function AdminPage() {
   const totalSales = filteredOrders
     .filter((order) => order.status !== "Cancelled")
     .reduce((total, order) => total + Number(order.total || 0), 0);
+  const customerList = customers;
 
+  const filteredCustomers = customerList.filter((customer) =>
+    [customer.firstName, customer.lastName, customer.email, customer.phone]
+      .join(" ")
+      .toLowerCase()
+      .includes(customerSearch.toLowerCase()),
+  );
   return (
     <div className="min-h-screen bg-[#f7f6f4] text-[#292321]">
       {/* Mobile Header */}
@@ -396,6 +533,7 @@ export default function AdminPage() {
 
           <div className="absolute bottom-0 w-full border-t border-white/10 p-5">
             <button
+              type="button"
               onClick={handleLogout}
               className="flex w-full items-center gap-3 text-sm text-white/70 hover:text-white"
             >
@@ -731,7 +869,6 @@ export default function AdminPage() {
               </div>
             </>
           )}
-          JSX
           {/* Orders */}
           {activeTab === "Orders" && (
             <div className="space-y-6">
@@ -933,25 +1070,235 @@ export default function AdminPage() {
                         ))}
                       </div>
 
-                      {/* Payment and Total */}
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
-                        <div>
-                          <p className="text-xs text-zinc-500">
-                            Payment: {order.paymentMethod}
-                          </p>
-                          <p className="mt-1 text-xs text-zinc-500">
-                            Shipping: Rs. {order.shippingCost}
-                          </p>
-                        </div>
+                      {/* Payment Verification */}
+                      <div className="border-t pt-4">
+                        <div className="flex flex-wrap items-start justify-between gap-4">
+                          <div className="space-y-2">
+                            <p className="text-xs text-zinc-500">
+                              Payment Method:{" "}
+                              <span className="font-semibold text-zinc-800">
+                                {order.paymentMethod}
+                              </span>
+                            </p>
 
-                        <p className="text-lg font-bold">
-                          Total: Rs. {order.total}
-                        </p>
+                            <p className="text-xs text-zinc-500">
+                              Transaction ID:{" "}
+                              <span className="font-semibold text-zinc-800">
+                                {order.transactionId || "N/A"}
+                              </span>
+                            </p>
+
+                            <p className="text-xs text-zinc-500">
+                              Payment Status:{" "}
+                              <span className="font-semibold text-zinc-800">
+                                {order.paymentStatus || "Pending Verification"}
+                              </span>
+                            </p>
+
+                            {order.paymentScreenshot && (
+                              <a
+                                href={order.paymentScreenshot}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-block text-sm font-medium text-[#9a7859] underline"
+                              >
+                                View Payment Screenshot
+                              </a>
+                            )}
+
+                            {order.paymentStatus !== "Verified" &&
+                              order.paymentStatus !== "Rejected" && (
+                                <div className="flex flex-wrap gap-2 pt-2">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updatePaymentStatus(order._id, "Verified")
+                                    }
+                                    className="bg-green-700 px-4 py-2 text-xs text-white hover:bg-green-800"
+                                  >
+                                    Verify Payment
+                                  </button>
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updatePaymentStatus(order._id, "Rejected")
+                                    }
+                                    className="bg-red-600 px-4 py-2 text-xs text-white hover:bg-red-700"
+                                  >
+                                    Reject Payment
+                                  </button>
+                                </div>
+                              )}
+                          </div>
+
+                          <div className="text-right">
+                            <p className="text-xs text-zinc-500">
+                              Shipping: Rs. {order.shippingCost || 0}
+                            </p>
+
+                            <p className="mt-2 text-lg font-bold">
+                              Total: Rs. {order.total}
+                            </p>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   ))}
                 </div>
               )}
+            </div>
+          )}
+          {/* Customers */}
+          {activeTab === "Customers" && (
+            <div className="space-y-6">
+              <div>
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-semibold">All Categories</h2>
+                    <p className="mt-1 text-sm text-zinc-500">
+                      Manage your store categories.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Customer Stats */}
+              <div className="border border-zinc-200 bg-white p-6">
+                <p className="text-sm text-zinc-500">Total Customers</p>
+                <h2 className="mt-2 text-3xl font-bold">
+                  {customerList.length}
+                </h2>
+              </div>
+
+              {/* Search */}
+              <input
+                type="text"
+                value={customerSearch}
+                onChange={(e) => setCustomerSearch(e.target.value)}
+                placeholder="Search by name, email or phone..."
+                className="w-full border border-zinc-300 bg-white px-4 py-3 text-sm outline-none"
+              />
+
+              {/* Table */}
+              <div className="overflow-x-auto border border-zinc-200 bg-white">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-[#292321] text-white">
+                    <tr>
+                      <th className="p-4">Customer</th>
+                      <th className="p-4">Email</th>
+                      <th className="p-4">Phone</th>
+                      <th className="p-4">Orders</th>
+                    </tr>
+                  </thead>
+
+                  <tbody>
+                    {filteredCustomers.map((customer, index) => (
+                      <tr
+                        key={customer.email || index}
+                        className="border-b border-zinc-200"
+                      >
+                        <td className="p-4 font-medium">
+                          {customer.firstName} {customer.lastName}
+                        </td>
+                        <td className="p-4">{customer.email}</td>
+                        <td className="p-4">{customer.phone || "N/A"}</td>
+                        <td className="p-4">
+                          {
+                            orders.filter(
+                              (order) =>
+                                order.customer?.email?.toLowerCase() ===
+                                customer.email?.toLowerCase(),
+                            ).length
+                          }
+                        </td>
+                      </tr>
+                    ))}
+
+                    {filteredCustomers.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={4}
+                          className="p-8 text-center text-zinc-500"
+                        >
+                          No customers found.
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+          {/* Categories */}
+          {activeTab === "Categories" && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-semibold">All Categories</h2>
+                  <p className="mt-1 text-sm text-zinc-500">
+                    Manage your store categories.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setShowCategoryForm(true)}
+                  className="bg-[#292321] px-5 py-3 text-sm text-white hover:bg-[#a58b70]"
+                >
+                  + Add Category
+                </button>
+                {showCategoryForm && (
+                  <div className="border border-zinc-200 bg-white p-6">
+                    <h3 className="mb-4 text-lg font-semibold">
+                      Add New Category
+                    </h3>
+
+                    <input
+                      type="text"
+                      value={categoryName}
+                      onChange={(e) => setCategoryName(e.target.value)}
+                      placeholder="Category name"
+                      className="w-full border border-zinc-300 px-4 py-3 text-sm outline-none"
+                    />
+
+                    <div className="mt-4 flex gap-3">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowCategoryForm(false);
+                          setCategoryName("");
+                        }}
+                        className="border border-zinc-300 px-4 py-2 text-sm"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleCreateCategory}
+                        className="bg-[#292321] px-4 py-2 text-sm text-white"
+                      >
+                        Save Category
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-3">
+                {[
+                  ...new Set(
+                    products.map((product) => product.category).filter(Boolean),
+                  ),
+                ].map((category) => (
+                  <div
+                    key={category}
+                    className="border border-zinc-200 bg-white p-4"
+                  >
+                    {category}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </main>

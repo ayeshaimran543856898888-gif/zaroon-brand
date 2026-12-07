@@ -103,7 +103,7 @@ export default function ProductCard({ product, onAddToCart }) {
             src={primarySrc}
             alt={`${product.name} - Front view`}
             fill
-            sizes="(max-width: 768px) 50vw, 25vw"
+            sizes="(max-width: 639px) 100vw, 50vw"
             className="object-cover object-top"
           />
         </div>

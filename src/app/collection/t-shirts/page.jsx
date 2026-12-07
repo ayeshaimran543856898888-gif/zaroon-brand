@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
@@ -9,27 +9,21 @@ import { ShoppingBag } from "lucide-react";
 
 gsap.registerPlugin(useGSAP);
 
-const tshirtsProducts = [
-  { id: 1, name: "Basic Crew Neck T-Shirt", price: 899, mrp: 1800, image: "/t-shirt.jpg" },
-  { id: 2, name: "Oversized Graphic T-Shirt", price: 1099, mrp: 2200, image: "/t-shirts1.jpg" },
-  { id: 3, name: "Polo T-Shirt", price: 1299, mrp: 2600, image: "/t-shirts2.jpg"},
-  { id: 4, name: "Printed Round Neck T-Shirt", price: 999, mrp: 2000, image: "/t-shirt3.jpg" },
-  { id: 5, name: "Full Sleeves T-Shirt", price: 1199, mrp: 2400, image: "/t-shirts3.jpg" },
-  { id: 6, name: "Henley T-Shirt", price: 1399, mrp: 2800, image: "/t-shirt4.jpg" },
-];
-
 const slugify = (text) =>
   text
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)/g, "");
 
-const getDiscount = (price, mrp) => Math.round((1 - price / mrp) * 100);
-const formatPrice = (n) => `Rs.${n.toLocaleString("en-PK")}`;
+const getDiscount = (price, mrp) =>
+  mrp > 0 ? Math.round((1 - price / mrp) * 100) : 0;
+
+const formatPrice = (n) => `Rs.${Number(n).toLocaleString("en-PK")}`;
 
 function ProductCard({ product }) {
   const discount = getDiscount(product.price, product.mrp);
-  const href = `/products/tshirts-${slugify(product.name)}-${product.id}`;
+
+  const href = `/products/${product.slug || `tshirts-${slugify(product.name)}-${product._id}`}`;
 
   return (
     <div className="product-card group relative flex flex-col border border-transparent p-2 transition-all duration-300 hover:border-black/20">
@@ -84,17 +78,65 @@ function ProductCard({ product }) {
 
 export default function TShirtsPage() {
   const [sort, setSort] = useState("default");
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const container = useRef(null);
 
+  useEffect(() => {
+    async function loadProducts() {
+      try {
+        setLoading(true);
+        setError("");
+
+        const res = await fetch("/api/products?active=true&limit=200", {
+          cache: "no-store",
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.error || "Products load nahi hue.");
+        }
+
+        const tshirts = (data.products || []).filter((product) => {
+          const category = String(product.category || "").toLowerCase();
+          const collection = String(product.collection || "").toLowerCase();
+
+          return (
+            category === "t-shirts" ||
+            category === "t-shirts" ||
+            category === "tshirts" ||
+            collection === "/collections/t-shirts" ||
+            collection === "/collection/t-shirts"
+          );
+        });
+
+        setProducts(tshirts);
+      } catch (err) {
+        console.error("T-Shirts products error:", err);
+        setError(err.message || "Products load nahi hue.");
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadProducts();
+  }, []);
+
   const sorted = useMemo(() => {
-    const list = [...tshirtsProducts];
+    const list = [...products];
+
     if (sort === "low") list.sort((a, b) => a.price - b.price);
     if (sort === "high") list.sort((a, b) => b.price - a.price);
+
     return list;
-  }, [sort]);
+  }, [products, sort]);
 
   useGSAP(
     () => {
+      if (sorted.length === 0) return;
+
       gsap.fromTo(
         ".product-card",
         { opacity: 0, y: 40 },
@@ -108,7 +150,7 @@ export default function TShirtsPage() {
         }
       );
     },
-    { scope: container, dependencies: [sort] }
+    { scope: container, dependencies: [sort, products] }
   );
 
   return (
@@ -121,25 +163,44 @@ export default function TShirtsPage() {
       </div>
 
       <section className="mx-auto max-w-7xl px-6 py-10">
-        <div className="mb-8 flex items-center justify-between text-sm">
-          <span className="text-neutral-600">{sorted.length} items</span>
+        {loading ? (
+          <p className="py-10 text-center text-sm text-neutral-500">
+            Loading products...
+          </p>
+        ) : error ? (
+          <p className="py-10 text-center text-sm text-red-600">{error}</p>
+        ) : (
+          <>
+            <div className="mb-8 flex items-center justify-between text-sm">
+              <span className="text-neutral-600">{sorted.length} items</span>
 
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value)}
-            className="border border-neutral-300 bg-white px-3 py-2 text-neutral-900 outline-none"
-          >
-            <option value="default">Sort</option>
-            <option value="low">Price: Low to High</option>
-            <option value="high">Price: High to Low</option>
-          </select>
-        </div>
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                className="border border-neutral-300 bg-white px-3 py-2 text-neutral-900 outline-none"
+              >
+                <option value="default">Sort</option>
+                <option value="low">Price: Low to High</option>
+                <option value="high">Price: High to Low</option>
+              </select>
+            </div>
 
-        <div className="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4">
-          {sorted.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+            {sorted.length === 0 ? (
+              <p className="py-10 text-center text-sm text-neutral-500">
+                No T-Shirts products available yet.
+              </p>
+            ) : (
+              <div className="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4">
+                {sorted.map((product) => (
+                  <ProductCard
+                    key={product._id || product.slug}
+                    product={product}
+                  />
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </section>
     </div>
   );

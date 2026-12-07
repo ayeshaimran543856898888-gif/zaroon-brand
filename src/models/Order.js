@@ -34,10 +34,25 @@ const OrderSchema = new Schema(
       },
     ],
 
-    shippingMethod: { type: String, required: true },
-    shippingCost: { type: Number, default: 0 },
-    subtotal: { type: Number, required: true },
-    total: { type: Number, required: true },
+    shippingMethod: {
+      type: String,
+      required: true,
+    },
+
+    shippingCost: {
+      type: Number,
+      default: 0,
+    },
+
+    subtotal: {
+      type: Number,
+      required: true,
+    },
+
+    total: {
+      type: Number,
+      required: true,
+    },
 
     status: {
       type: String,
@@ -51,9 +66,34 @@ const OrderSchema = new Schema(
       default: "Pending",
     },
 
+    // Payment method
     paymentMethod: {
       type: String,
-      default: "Cash on Delivery",
+      enum: ["JazzCash", "EasyPaisa"],
+      required: true,
+    },
+
+    // Customer transaction ID
+    transactionId: {
+      type: String,
+      required: true,
+    },
+
+    // Payment screenshot
+    paymentScreenshot: {
+      type: String,
+      required: true,
+    },
+
+    // Payment verification status
+    paymentStatus: {
+      type: String,
+      enum: [
+        "Pending Verification",
+        "Verified",
+        "Rejected",
+      ],
+      default: "Pending Verification",
     },
   },
   { timestamps: true }

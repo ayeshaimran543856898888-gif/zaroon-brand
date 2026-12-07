@@ -1,63 +1,53 @@
 "use client";
 
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { ShoppingBag } from "lucide-react";
 
-const womenProducts = [
-  { id: 1, name: "Women Fleece Trouser Wide Leg", price: 1699, mrp: 4000, image: "/women-2.jpg" },
-  { id: 2, name: "Women Leather Jacket", price: 2499, mrp: 5000, image: "/women-1.webp" },
-  { id: 3, name: "Off-White leather handbag", price: 1999, mrp: 4000, image: "/women3.jpg", hoverImage: "/women-4.jpg" },
-  { id: 4, name: "Canvas Box Flap Bag", price: 1499, mrp: 3000, image: "/women-4.webp", hoverImage: "/women-5.webp" },
-  { id: 5, name: "Pique Trouser (Black)", price: 1299, mrp: 2500, image: "/women-5.jpg" },
-  { id: 6, name: "Two‑tone Leather Bag", price: 2499, mrp: 4500, image: "/women-6.jpg" },
-  { id: 7, name: "Black Leather Bag", price: 1799, mrp: 3200, image: "/women-7.jpg" },
-  { id: 8, name: "Brown leather crossbody bag", price: 899, mrp: 1800, image: "/women-9.webp" },
-  { id: 9, name: "Vintage Leather Bag", price: 2299, mrp: 4200, image: "/women-14.webp", hoverImage: "/women-15.webp" },
-  { id: 10, name: "Light lavender/purple Bag", price: 1399, mrp: 2600, image: "/women-10.webp" },
-  { id: 11, name: "Mini Curve Ring Bag", price: 1599, mrp: 2800, image: "/women-11.webp" },
-  { id: 12, name: "Emerald Green Mini Bowling Bag", price: 3999, mrp: 6500, image: "/women-15.jpg", hoverImage: "/women--17.jpg" },
-  { id: 13, name: "Off-White Embossed Box Bag", price: 999, mrp: 2000, image: "/women-16.jpg", hoverImage: "/women-16.webp" },
-  { id: 14, name: "Vintage Charm Box Bag - White", price: 2799, mrp: 5000, image: "/women-18.jpg", hoverImage: "/women-18.webp" },
-  { id: 15, name: "Women Co-ord Set", price: 1899, mrp: 3500, image: "/women-17.jpg", hoverImage: "/women-17.webp" },
-  { id: 16, name: "Women Cord Set", price: 2199, mrp: 4300, image: "/women--15.jpg" },
-];
-
-const slugify = (text) =>
-  text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+gsap.registerPlugin(useGSAP);
 
 const getDiscount = (price, mrp) =>
-  Math.round((1 - price / mrp) * 100);
+  mrp > 0 ? Math.round((1 - price / mrp) * 100) : 0;
 
-const formatPrice = (n) => `Rs.${n.toLocaleString("en-PK")}`;
+const formatPrice = (n) =>
+  `Rs.${Number(n || 0).toLocaleString("en-PK")}`;
 
 function ProductCard({ product }) {
   const [size, setSize] = useState("M");
   const [showSizes, setShowSizes] = useState(false);
 
-  const href = `/products/women-${slugify(product.name)}-${product.id}`;
+  const sizes =
+    Array.isArray(product.sizes) && product.sizes.length > 0
+      ? product.sizes
+      : ["S", "M", "L", "XL"];
 
-  
+  const productId = String(product._id || product.id);
+  const href = `/products/${product.slug}`;
 
   const handleAdd = () => {
     const key = "zaroon-cart";
     const cart = JSON.parse(localStorage.getItem(key) || "[]");
 
     const existing = cart.find(
-      (item) => item.slug === href && item.size === size
+      (item) =>
+        String(item._id || item.id) === productId &&
+        item.size === size,
     );
 
     if (existing) {
-      existing.qty = Math.min(10, existing.qty + 1);
+      existing.qty = Math.min(10, (existing.qty || 1) + 1);
     } else {
       cart.push({
-        slug: href,
+        _id: productId,
+        id: productId,
+        slug: product.slug || "",
         name: product.name,
         image: product.image,
         price: product.price,
+        mrp: product.mrp,
         size,
         qty: 1,
       });
@@ -102,7 +92,7 @@ function ProductCard({ product }) {
 
         <button
           type="button"
-        
+          onClick={() => setShowSizes(!showSizes)}
           className="absolute inset-x-0 bottom-0 z-10 flex items-center justify-between bg-white px-4 py-3 text-xs font-bold uppercase tracking-widest text-black transition-transform duration-300 md:translate-y-full md:group-hover:translate-y-0"
         >
           Add to Basket
@@ -112,16 +102,16 @@ function ProductCard({ product }) {
 
       {showSizes && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {sizes.map((s) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => setSize(s)}
-                className={`border px-3 py-1 text-xs ${
+                className={`min-h-[38px] min-w-[38px] flex items-center justify-center rounded border px-3 py-1.5 text-xs font-medium transition-colors ${
                   size === s
                     ? "bg-[#2b2320] text-white border-[#2b2320]"
-                    : "border-neutral-300"
+                    : "border-neutral-300 hover:border-black"
                 }`}
               >
                 {s}
@@ -132,7 +122,7 @@ function ProductCard({ product }) {
           <button
             type="button"
             onClick={handleAdd}
-            className="bg-[#2b2320] px-4 py-2 text-xs uppercase tracking-wider text-white"
+            className="min-h-[38px] rounded bg-[#2b2320] px-4 py-2 text-xs uppercase tracking-wider text-white transition-colors hover:bg-black"
           >
             Confirm
           </button>
@@ -141,6 +131,7 @@ function ProductCard({ product }) {
 
       <Link href={href} className="mt-4 block text-center">
         <h3 className="text-sm text-neutral-800">{product.name}</h3>
+
         <p className="mt-1 text-sm font-semibold text-black">
           {formatPrice(product.price)}{" "}
           <span className="font-normal text-neutral-400 line-through">
@@ -154,16 +145,61 @@ function ProductCard({ product }) {
 
 export default function WomensPage() {
   const [sort, setSort] = useState("default");
+  const [womenProducts, setWomenProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const container = useRef(null);
+
+  useEffect(() => {
+    const loadProducts = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const res = await fetch(
+          "/api/products?gender=women&active=true&limit=200",
+          {
+            cache: "no-store",
+          },
+        );
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(
+            data.error || data.message || "Products load nahi hue",
+          );
+        }
+
+        setWomenProducts(
+          (data.products || []).map((product) => ({
+            ...product,
+            id: product.id || product._id,
+          })),
+        );
+      } catch (err) {
+        setError(err.message || "Products load nahi hue");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadProducts();
+  }, []);
 
   const sorted = useMemo(() => {
     const list = [...womenProducts];
 
-    if (sort === "low") list.sort((a, b) => a.price - b.price);
-    if (sort === "high") list.sort((a, b) => b.price - a.price);
+    if (sort === "low") {
+      list.sort((a, b) => a.price - b.price);
+    }
+
+    if (sort === "high") {
+      list.sort((a, b) => b.price - a.price);
+    }
 
     return list;
-  }, [sort]);
+  }, [sort, womenProducts]);
 
   useGSAP(
     () => {
@@ -177,15 +213,18 @@ export default function WomensPage() {
           stagger: 0.08,
           ease: "power2.out",
           clearProps: "all",
-        }
+        },
       );
     },
-    { scope: container, dependencies: [sort] }
+    { scope: container, dependencies: [sort, womenProducts] },
   );
 
   return (
     <main className="min-h-screen bg-white">
-      <section ref={container} className="mx-auto max-w-7xl px-6 py-10">
+      <section
+        ref={container}
+        className="mx-auto max-w-7xl px-6 py-10"
+      >
         <div className="mb-8 flex items-center justify-between text-sm">
           <span className="text-neutral-600">{sorted.length} items</span>
 
@@ -199,6 +238,24 @@ export default function WomensPage() {
             <option value="high">Price: High to Low</option>
           </select>
         </div>
+
+        {loading && (
+          <p className="col-span-full text-center">
+            Products load ho rahe hain...
+          </p>
+        )}
+
+        {error && (
+          <p className="col-span-full text-center text-red-600">
+            {error}
+          </p>
+        )}
+
+        {!loading && !error && sorted.length === 0 && (
+          <p className="col-span-full text-center">
+            Abhi koi product available nahi hai.
+          </p>
+        )}
 
         <div className="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4">
           {sorted.map((product) => (

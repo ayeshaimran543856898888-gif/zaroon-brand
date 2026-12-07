@@ -76,8 +76,8 @@ export default function HomePage() {
       <Hero images={heroImages} />
       
 
-      {/* 100vh SPACER DIV (so scroll starts correctly and smoothly) */}
-      <div className="h-screen w-full pointer-events-none" aria-hidden="true" />
+      {/* RESPONSIVE SPACER DIV (matches hero height for smooth curtain reveal) */}
+      <div className="hidden lg:block lg:h-screen w-full pointer-events-none" aria-hidden="true" />
 
 <main
   id="products-section"

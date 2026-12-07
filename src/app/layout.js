@@ -26,18 +26,43 @@ const cinzel = Cinzel({
   display: "swap",
 });
 
+export const viewport = {
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata = {
-  title: "ZAROON | Premium Clothing Brand",
-  description: "ZAROON — Premium clothing brand. Official online store.",
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://zaroon.pk"),
+  title: {
+    default: "ZAROON | Premium Clothing Brand",
+    template: "%s | ZAROON",
+  },
+  description: "ZAROON — Premium clothing brand. Official online store offering luxury menswear, womenswear, and juniors apparel.",
+  openGraph: {
+    title: "ZAROON | Premium Clothing Brand",
+    description: "ZAROON — Premium clothing brand. Official online store offering luxury menswear, womenswear, and juniors apparel.",
+    url: "https://zaroon.pk",
+    siteName: "ZAROON",
+    locale: "en_PK",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "ZAROON | Premium Clothing Brand",
+    description: "ZAROON — Premium clothing brand. Official online store.",
+  },
 };
 
 export default function RootLayout({ children }) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} ${playfair.variable} ${cinzel.variable} h-full antialiased scroll-smooth`}
+      className={`${geistSans.variable} ${geistMono.variable} ${playfair.variable} ${cinzel.variable} h-full antialiased scroll-smooth overflow-x-hidden`}
     >
-      <body className="min-h-full flex flex-col bg-black text-white selection:bg-amber-500 selection:text-black">
+      <body
+        suppressHydrationWarning
+        className="min-h-full flex flex-col bg-black text-white selection:bg-amber-500 selection:text-black overflow-x-hidden"
+      >
         <Providers>
           <Navbar/>
           <main className="flex-1">{children}</main>

@@ -119,7 +119,7 @@ export default function ProductActions({ product }) {
                   setSizeError(false);
                 }}
                 className={[
-                  "min-w-[44px] rounded border px-3 py-1.5 text-xs font-semibold tracking-wide transition-all duration-200",
+                  "min-w-[44px] min-h-[44px] flex items-center justify-center rounded border px-3 py-1.5 text-xs font-semibold tracking-wide transition-all duration-200",
                   active
                     ? "border-[#2b2320] bg-[#2b2320] text-white shadow-md"
                     : "border-zinc-300 bg-white text-zinc-700 hover:border-[#2b2320] hover:text-[#2b2320]",
@@ -152,18 +152,18 @@ export default function ProductActions({ product }) {
             type="button"
             aria-label="Decrease quantity"
             onClick={() => setQty((q) => Math.max(1, q - 1))}
-            className="flex h-9 w-9 items-center justify-center text-zinc-600 transition hover:bg-zinc-100 active:bg-zinc-200"
+            className="flex h-11 w-11 items-center justify-center text-base font-medium text-zinc-600 transition hover:bg-zinc-100 active:bg-zinc-200"
           >
             −
           </button>
-          <span className="flex h-9 w-10 items-center justify-center border-x border-zinc-300 text-sm font-semibold text-zinc-800 select-none">
+          <span className="flex h-11 w-11 items-center justify-center border-x border-zinc-300 text-sm font-semibold text-zinc-800 select-none">
             {qty}
           </span>
           <button
             type="button"
             aria-label="Increase quantity"
             onClick={() => setQty((q) => Math.min(10, q + 1))}
-            className="flex h-9 w-9 items-center justify-center text-zinc-600 transition hover:bg-zinc-100 active:bg-zinc-200"
+            className="flex h-11 w-11 items-center justify-center text-base font-medium text-zinc-600 transition hover:bg-zinc-100 active:bg-zinc-200"
           >
             +
           </button>

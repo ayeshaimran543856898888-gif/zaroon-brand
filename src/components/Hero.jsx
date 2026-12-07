@@ -170,14 +170,14 @@ export default function Hero({ images = [] }) {
       onMouseLeave={handleMouseLeave}
       className="relative w-full select-none"
     >
-      <div className="fixed inset-x-0 top-0 z-0  h-[100svh] min-h-0 w-full overflow-hidden">
+      <div className="relative w-full aspect-[2/1] lg:fixed lg:inset-x-0 lg:top-0 lg:z-0 lg:h-[100svh] lg:aspect-auto overflow-hidden bg-black">
         {totalSlides === 0 && (
           <div className="absolute inset-0 flex items-center justify-center bg-zinc-900 text-sm text-white">
             Hero images nahi mili. public/hero folder check kariye.
           </div>
         )}
         <Link
-          href="/collection/all"
+          href="/"
           className="absolute inset-0 block h-full w-full"
           aria-label="Explore Zaroon Winter Collection"
         >
@@ -196,7 +196,7 @@ export default function Hero({ images = [] }) {
                 fill
                 priority={index === 0}
                 sizes="100vw"
-                className="object-cover object-center"
+                className="object-contain lg:object-cover object-center"
               />
             </div>
           ))}

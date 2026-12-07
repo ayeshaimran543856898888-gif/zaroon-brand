@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import gsap from "gsap";
@@ -9,57 +9,48 @@ import { ShoppingBag } from "lucide-react";
 
 gsap.registerPlugin(useGSAP);
 
-const menProducts = [
-  { id: 1, name: "*Export Mens Fleece Hoodies*", price: 1699, mrp: 4000, image: "men-1.jpg" },
-  { id: 2, name: "Mens Sweat Shirt", price: 4999, mrp: 7500, image: "men-2.jpg" },
-  { id: 3, name: "Mens Sweat Shirt", price: 1999, mrp: 4000, image: "men-3.jpg" },
-  { id: 4, name: "Mens Thread & 11° Sweatshirt", price: 1499, mrp: 3000, image: "men--3.jpg" },
-  { id: 5, name: "*Mens Fleece Trouser Wide Leg (Black)*", price: 1299, mrp: 2500, image: "men-5.jpg" },
-  { id: 6, name: "*Mens Fleece Trouser Wide Leg (white)*", price: 2499, mrp: 4500, image: "/men-6.jpg" },
-  { id: 7, name: "Pique Trouser (Navy)", price: 1799, mrp: 3200, image: "/men-7.jpg" },
-  { id: 8, name: "Pique Trouser (white)", price: 899, mrp: 1800, image: "/men-8.jpg" },
-  { id: 9, name: "Men's Watch (Rose-Gold)", price: 2299, mrp: 4200, image: "/men-9.jpg" },
-  { id: 10, name: "Men's Watch (Golden Face)", price: 1399, mrp: 2600, image: "/men-10.jpg" },
-  { id: 11, name: "Men's Watch (Gray Face)", price: 1599, mrp: 2800, image: "/men-11.jpg" },
-  { id: 12, name: "Men's Watch (Blue Face)", price: 3999, mrp: 6500, image: "/men-12.jpg" },
-  { id: 13, name: "Black Leather Belt", price: 999, mrp: 2000, image: "/men-13.jpg" },
-  { id: 14, name: "Black leather belt", price: 999, mrp: 2000, image: "/men-14.jpg" },
-  { id: 15, name: "Black Leather Wallet", price: 999, mrp: 2000, image: "/men-15.jpg" },
-  { id: 16, name: "Mens Thread & 11° Sweatshirt", price: 999, mrp: 2000, image: "/men-16.jpg" },
-];
-
 const slugify = (text) =>
-  text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/(^-|-$)/g, "");
 
 const getDiscount = (price, mrp) =>
-  Math.round((1 - price / mrp) * 100);
+  mrp > 0 ? Math.round((1 - price / mrp) * 100) : 0;
 
-const formatPrice = (n) => `Rs.${n.toLocaleString("en-PK")}`;
+const formatPrice = (n) =>
+  `Rs.${Number(n || 0).toLocaleString("en-PK")}`;
 
 function ProductCard({ product }) {
   const [size, setSize] = useState("M");
   const [showSizes, setShowSizes] = useState(false);
 
-  const href = `/products/men-${slugify(product.name)}-${product.id}`;
-
   const sizes = ["S", "M", "L", "XL"];
+
+  const productId = String(product._id || product.id);
+  const href = `/products/${product.slug}`;
 
   const handleAdd = () => {
     const key = "zaroon-cart";
     const cart = JSON.parse(localStorage.getItem(key) || "[]");
 
     const existing = cart.find(
-      (item) => item.slug === href && item.size === size
+      (item) =>
+        String(item._id || item.id) === productId &&
+        item.size === size,
     );
 
     if (existing) {
-      existing.qty = Math.min(10, existing.qty + 1);
+      existing.qty = Math.min(10, (existing.qty || 1) + 1);
     } else {
       cart.push({
-        slug: href,
+        _id: productId,
+        id: productId,
+        slug: product.slug || "",
         name: product.name,
         image: product.image,
         price: product.price,
+        mrp: product.mrp,
         size,
         qty: 1,
       });
@@ -72,6 +63,7 @@ function ProductCard({ product }) {
   return (
     <div className="product-card group flex flex-col">
       <div className="relative aspect-3/4 overflow-hidden bg-neutral-100">
+        {/* Image click opens the product detail page */}
         <Link
           href={href}
           aria-label={product.name}
@@ -102,16 +94,16 @@ function ProductCard({ product }) {
 
       {showSizes && (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {sizes.map((s) => (
               <button
                 key={s}
                 type="button"
                 onClick={() => setSize(s)}
-                className={`border px-3 py-1 text-xs ${
+                className={`min-h-[38px] min-w-[38px] flex items-center justify-center rounded border px-3 py-1.5 text-xs font-medium transition-colors ${
                   size === s
                     ? "bg-[#2b2320] text-white border-[#2b2320]"
-                    : "border-neutral-300"
+                    : "border-neutral-300 hover:border-black"
                 }`}
               >
                 {s}
@@ -122,15 +114,17 @@ function ProductCard({ product }) {
           <button
             type="button"
             onClick={handleAdd}
-            className="bg-[#2b2320] px-4 py-2 text-xs uppercase tracking-wider text-white"
+            className="min-h-[38px] rounded bg-[#2b2320] px-4 py-2 text-xs uppercase tracking-wider text-white transition-colors hover:bg-black"
           >
             Confirm
           </button>
         </div>
       )}
 
+      {/* Product name and price click opens the product detail page */}
       <Link href={href} className="mt-4 block text-center">
         <h3 className="text-sm text-neutral-800">{product.name}</h3>
+
         <p className="mt-1 text-sm font-semibold text-black">
           {formatPrice(product.price)}{" "}
           <span className="font-normal text-neutral-400 line-through">
@@ -144,16 +138,59 @@ function ProductCard({ product }) {
 
 export default function MensPage() {
   const [sort, setSort] = useState("default");
+  const [menProducts, setMenProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const container = useRef(null);
+
+  useEffect(() => {
+    const loadProducts = async () => {
+      try {
+        setLoading(true);
+        setError("");
+
+        const res = await fetch(
+          "/api/products?gender=men&active=true&limit=200",
+          {
+            cache: "no-store",
+          },
+        );
+
+        const data = await res.json();
+
+        if (!res.ok) {
+          throw new Error(data.message || "Products load nahi hue");
+        }
+
+        setMenProducts(
+          (data.products || []).map((product) => ({
+            ...product,
+            id: product.id || product._id,
+          })),
+        );
+      } catch (err) {
+        setError(err.message || "Products load nahi hue");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadProducts();
+  }, []);
 
   const sorted = useMemo(() => {
     const list = [...menProducts];
 
-    if (sort === "low") list.sort((a, b) => a.price - b.price);
-    if (sort === "high") list.sort((a, b) => b.price - a.price);
+    if (sort === "low") {
+      list.sort((a, b) => a.price - b.price);
+    }
+
+    if (sort === "high") {
+      list.sort((a, b) => b.price - a.price);
+    }
 
     return list;
-  }, [sort]);
+  }, [sort, menProducts]);
 
   useGSAP(
     () => {
@@ -167,10 +204,10 @@ export default function MensPage() {
           stagger: 0.08,
           ease: "power2.out",
           clearProps: "all",
-        }
+        },
       );
     },
-    { scope: container, dependencies: [sort] }
+    { scope: container, dependencies: [sort] },
   );
 
   return (
@@ -195,9 +232,30 @@ export default function MensPage() {
           </select>
         </div>
 
+        {loading && (
+          <p className="col-span-full text-center">
+            Products load ho rahe hain...
+          </p>
+        )}
+
+        {error && (
+          <p className="col-span-full text-center text-red-600">
+            {error}
+          </p>
+        )}
+
+        {!loading && !error && sorted.length === 0 && (
+          <p className="col-span-full text-center">
+            Abhi koi product available nahi hai.
+          </p>
+        )}
+
         <div className="grid grid-cols-2 gap-x-6 gap-y-12 lg:grid-cols-4">
           {sorted.map((product) => (
-            <ProductCard key={product.id} product={product} />
+            <ProductCard
+              key={product.id}
+              product={product}
+            />
           ))}
         </div>
       </section>
